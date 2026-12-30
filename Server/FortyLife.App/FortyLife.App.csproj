@@ -224,31 +224,17 @@
       <Generator>TextTemplatingFileGenerator</Generator>
       <LastGenOutput>AssemblyVersion.cs</LastGenOutput>
     </Content>
-    <Content Include="Content\BlackLotus.css" />
     <Content Include="Content\Bootstrap\bootstrap-grid.css" />
     <Content Include="Content\Bootstrap\bootstrap-grid.min.css" />
     <Content Include="Content\Bootstrap\bootstrap-reboot.css" />
     <Content Include="Content\Bootstrap\bootstrap-reboot.min.css" />
     <Content Include="Content\Bootstrap\bootstrap.css" />
     <Content Include="Content\Bootstrap\bootstrap.min.css" />
-    <Content Include="Content\CardFlip.css" />
-    <Content Include="Content\ColorPie.css" />
     <Content Include="Content\jquery-linedtextarea.css" />
-    <Content Include="Content\keyrune.min.css" />
-    <Content Include="Content\mana.min.css" />
-    <Content Include="Content\open-iconic-bootstrap.min.css" />
-    <Content Include="Content\RainbowText.css" />
-    <Content Include="favicon.ico" />
-    <Content Include="Fonts\keyrune.svg" />
-    <Content Include="Fonts\mana.svg" />
-    <Content Include="Fonts\mplantin.svg" />
-    <Content Include="Fonts\open-iconic.svg" />
     <Content Include="Global.asax" />
-    <Content Include="Content\Site.css" />
     <Content Include="ApplicationInsights.config">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="Images\CommanderSetIconMythicRare.png" />
     <Content Include="Scripts\bootstrap.bundle.js" />
     <Content Include="Scripts\bootstrap.bundle.min.js" />
     <Content Include="Scripts\bootstrap.js" />
@@ -272,21 +258,6 @@
     <Content Include="Scripts\esm\popper.js.map" />
     <Content Include="Scripts\esm\popper-utils.min.js.map" />
     <Content Include="Scripts\esm\popper-utils.js.map" />
-    <Content Include="Fonts\mana.eot" />
-    <Content Include="Fonts\mana.ttf" />
-    <Content Include="Fonts\mana.woff" />
-    <Content Include="Fonts\mana.woff2" />
-    <Content Include="Fonts\mplantin.eot" />
-    <Content Include="Fonts\mplantin.ttf" />
-    <Content Include="Fonts\mplantin.woff" />
-    <Content Include="Fonts\keyrune.eot" />
-    <Content Include="Fonts\keyrune.ttf" />
-    <Content Include="Fonts\keyrune.woff" />
-    <Content Include="Fonts\keyrune.woff2" />
-    <Content Include="Fonts\open-iconic.eot" />
-    <Content Include="Fonts\open-iconic.otf" />
-    <Content Include="Fonts\open-iconic.ttf" />
-    <Content Include="Fonts\open-iconic.woff" />
     <None Include="Properties\PublishProfiles\Prod.pubxml" />
     <None Include="Scripts\jquery-3.3.1.intellisense.js" />
     <Content Include="Scripts\jquery-3.3.1.js" />

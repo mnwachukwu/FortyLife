@@ -1,0 +1,38 @@
+<Project>
+
+  <!--
+    Central package management covers the SDK projects only. A packages.config project cannot use it,
+    and restore fails outright if it is switched on over one. Same condition, same reason, as
+    Directory.Build.props.
+  -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'FortyLife.App' And '$(MSBuildProjectName)' != 'FortyLife.Core' And '$(MSBuildProjectName)' != 'FortyLife.DataAccess'">
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <!--
+    TWO VERSION LINES, DELIBERATELY.
+
+    ASP.NET Core comes from the net10.0 shared framework, so anything that must match the running
+    host is pinned to 10.0.x.
+
+    Entity Framework does NOT come from the shared framework, and there is no MySQL provider for EF
+    Core 10: Pomelo's newest stable is 9.0.0. So the whole EF line stays on 9.0.x, and when Pomelo
+    ships an EF 10 provider every version below moves together.
+
+    The pin is easy to trip over and fails at RUNTIME rather than at build: taking
+    Microsoft.AspNetCore.Identity.EntityFrameworkCore, for instance, drags in EF Core 10 and the app
+    then fails with a missing relational service. Nothing here takes ASP.NET Identity - passwords are
+    Argon2id through Konscious - so the trap is avoidable, and it is named because a later "just add
+    Identity for the user store" walks straight into it.
+  -->
+  <PropertyGroup>
+    <AspNetCoreVersion>10.0.16</AspNetCoreVersion>
+    <EfCoreVersion>9.0.23</EfCoreVersion>
+  </PropertyGroup>
+
+  <ItemGroup Label="ASP.NET Core (matches the shared framework)">
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Systemd" Version="$(AspNetCoreVersion)" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,394 @@
+# Forty Life — task board
+
+What is in flight or still owed. Finished items are deleted, not ticked — `git log` holds the past.
+
+Procedure lives in `C:\Users\Matt\.claude\playbooks\`, indexed by its own `README.md`. This board
+does not repeat it.
+
+## Where this is going
+
+An ASP.NET MVC 5 app on .NET Framework 4.7, untouched since June 2021, becomes a React SPA on
+`forty.life` and a .NET 10 API on `api.forty.life`. Forty Life is one of two sites blocking the move
+off the old server.
+
+Worked references, in the order they apply:
+
+| | |
+|---|---|
+| `D:\Repos\Courtney.Care` | the Client/Server split, the .NET 10 API, `client.yml` + `api.yml`, the shared libraries |
+| `D:\Repos\KSU_Georgia Hospital Accountability Scorecard` | `compose.dev.yaml`, the dev launcher, the healthcheck cadence |
+| `D:\Repos\Pluperfect.Data\Nexus` | `DatabaseStart.WaitAsync`, and `IDatabaseHost` as the SQLite seam |
+
+## Decisions
+
+Settled. Each is recorded beside the work it constrains; these are the ones that span phases.
+
+- **Straight to .NET 10.** Skips the .NET Framework waypoint. The old host is being cancelled, and
+  `FortyLife.Core` and `FortyLife.DataAccess` both read `System.Web.HttpRuntime`, so the data layer
+  needs re-plumbing either way.
+- **Full scope.** Everything in *The work* below, including the card-by-card deck builder.
+- **Start clean — no data migration.** No ETL, no local restore, no timezone conversion, no
+  Scryfall-id resolution pass over existing rows. Existing accounts and collections do not come
+  across and everyone re-registers. ⚠ **This is what deletes the legacy password format**: there is
+  nothing to verify, so Argon2id is the only hash, with no `PasswordAlgorithm` column, no retained
+  `PasswordSalt`, and no two-format verifier. The EF6 migrations and `SQL Scripts/ResetTable.sql` are
+  deleted rather than ported.
+- **Ports 6210 client, 6211 API**, per the matrix in `D:\Repos\CLAUDE.md`. Vite pins its port with
+  `strictPort: true`.
+- **MySQL for the app, SQLite for every automated test**, through `IDatabaseHost`.
+- **Full MVC controllers, one file per resource**, with `MapControllers()` the only `Map*` in
+  `Program.cs`. No route carries an `/api` prefix — the host says it.
+- **No Vite `server.proxy`.** `VITE_API_BASE_URL` points at the API's own origin in every
+  environment, and the dev origin is in `Cors:AllowedOrigins`, so development issues the same
+  cross-origin preflight production does.
+- **Moving the site outranks working APIs.** Matt, 30 Dec 2026: *"getting the site moved is more
+  important than working apis. That can be worked out once the site is moved, and anything blocked on
+  it can wait until the move."* So the card-data service gates nothing, and card rendering cannot be
+  verified against live Scryfall until it is sorted — build it against recorded fixtures and leave
+  the live check to its own pass.
+- **The spec for the client's appearance is this repository, not the live site.** The five
+  stylesheets in `Client/src/styles/legacy/` and the Razor views under
+  `Server/FortyLife.App/Views/` define it. The deployed site is no use as a reference: it renders its
+  layout but no card data, so the card tables, mana symbols, color pie, and price panels are exactly
+  what it cannot show.
+
+## ⚠ Do first, independent of every phase below
+
+**Rotate the database password.** A SQL Server connection string carrying `User ID=` and `Password=`
+is in this public repository's history: `FortyLife.App/Web.config` was tracked and carried it across
+seven commits, `9501ea2` (2019-02-13) through `0c6da11` (2021-06-18). `6cd8908` untracked the file,
+which stopped the spread and did not remove it.
+
+`mnwachukwu/FortyLife` is public, so treat the password as scraped. No history rewrite — rotation
+makes the historical value worthless, and force-pushing breaks clones while GitHub caches old objects
+anyway. Starting clean means the new database never uses it.
+
+`tcgPlayerPublicKey` is also committed, in the tracked `Web.Base.config`. It is the client-id half of
+an OAuth pair rather than a secret, but it should be rotated with its private half.
+
+**The other credentials are clean.** `App_Data/` has never been committed, so the SMTP password, the
+TCGPlayer private key, and both reCAPTCHA keys appear nowhere in the tree or the history. Keep it
+that way: this is the only public repository in the fleet.
+
+## The work
+
+### API skeleton — what is left
+
+The project, the props files, the three sibling references, the solution's `shared` folder, the
+health endpoint, forwarded headers, CORS, and the three library registrations are in place and
+proved. What remains here:
+
+- `/health/ready` — MySQL and the upstreams. Waits on the data layer.
+- Health reports **`Degraded`**, not `ok`, when mail has a pickup directory outside Development,
+  because the service then accepts messages and delivers none.
+- `OriginFilter`, `AntiforgeryFilter` and `AllowedOriginRegistry`. Deferred to the auth phase, not
+  skipped: `AntiforgeryFilter` needs `IAntiforgery` and the registry needs the origin list, neither
+  of which may be resolved during registration, and there is no mutating endpoint for them to guard
+  yet. ⚠ They are not optional once a cookie carries the JWT — see *Auth*.
+
+⚠ **`InvariantGlobalization` is `true`, so accented card names sort by code point.** `Lim-Dûl's
+Vault` and `Æther Vial` land where ordinal comparison puts them, not where a collation would. The
+alternative is installing `libicu` on the API box. Every sort the API performs names its comparer
+explicitly for this reason.
+
+⚠ **`JwtIssuer` is resolved explicitly at startup, and that line is load-bearing.** It validates the
+signing key in its constructor — present, and at least 32 bytes — but it is registered with
+`TryAddSingleton`, so nothing builds it until the first request that needs a token. Without the
+explicit resolve the service starts, reports healthy, and fails for the first person who signs in.
+Proved both ways: no key and a 20-byte key each stop startup naming the exact problem; a 32-byte key
+starts.
+
+### Data
+
+- EF Core + Pomelo on MySQL 8, `utf8mb4`. Server version pinned in configuration, not `AutoDetect`.
+- ⚠ **Two package version lines, deliberately.** There is no Pomelo build for EF Core 10, so
+  ASP.NET Core sits on the 10 line and EF on the 9 line. Look the current patches up rather than
+  copying another repo's props file.
+- `IDatabaseHost` with a MySQL implementation for the app and a SQLite one for tests, after Nexus.
+- ⚠ `FortyLife.DataAccess` references `System.Web.Mvc` through
+  `<HintPath>..\FortyLife.App\Bin\System.Web.Mvc.dll</HintPath>` — it reaches into the web project's
+  *output directory* for a `System.Web` assembly. That is unresolvable on a clean build, because
+  `FortyLife.App` builds after it, so the solution carries an MSB3245 warning from cold. Nothing in
+  the new data project references `System.Web` at all.
+- `DatabaseStart.WaitAsync` — retries while the server is not answering for about five minutes,
+  logs once when it starts waiting and once when the database answers. A refusal waiting cannot fix,
+  such as a wrong password, still fails at once. Unit-tested with a fake and a 1ms pause.
+- Schema designed fresh, which starting clean makes free: `CollectionCard` gets a surrogate key with
+  a unique index rather than a four-column PK on a mutable card name; `Email` bounded and unique;
+  `Decks` its own table rather than TPH on `Collections`; `CmcCount` a child table; no `Suggestions`,
+  no `PrimitiveListHandler`, no orphan `Cards`/`CardFaces`.
+- `DateTimeOffset.UtcNow` throughout. Every timestamp in the old schema is server-local.
+
+### Containers
+
+- `compose.dev.yaml` and `Dockerfile.dev`: API, client, MySQL, and Caddy over HTTPS at
+  `https://localhost:6210`. Source mounted read-only under `/source` and copied in by each
+  container's command, so a restart runs the latest code. No watcher, no `develop:` block, no
+  polling — `DOTNET_USE_POLLING_FILE_WATCHER=false`.
+- A `Forty Life Dev.cmd` launcher that builds, starts, writes the dev database password to
+  `.env.dev`, and asks the machine to trust Caddy's authority once.
+- Healthchecks everywhere: `start_interval: 2s`, `interval: 30s`, `retries: 3`, `timeout: 5s`, and a
+  `start_period` as long as the slowest first start — 10m for MySQL's first run, which makes its
+  database files.
+- ⚠ Prove the database wait on the real containers, both ways: restart the database and the API
+  together, then restart the API with the database stopped and start the database 40 seconds later.
+  The API comes up both times with nothing failed in its log.
+- `compose.yaml` for the release shape alongside it.
+
+### Application layer
+
+Pure, no I/O, test-heavy. The one place the old code ports across nearly unchanged.
+
+- The card-list DSL must survive byte for byte: `0x CardName (SETCODE) *F* *CMDR*`, one line per
+  card, count defaulting to 1, set to the latest printing, double-faced cards as
+  `Front Name // Back Name` with the spaces significant. It is documented to users in `Help.cshtml`.
+- ⚠ **Fix the newline split first.** `ParseCardList` splits on `Environment.NewLine` (`\r\n`), and a
+  browser posting JSON sends `\n`, so the whole list parses as one line. `ReplaceLineEndings` then
+  split.
+- Two more parsing bugs: `line.Replace(count)` strips every occurrence of the count token rather than
+  the leading one, and the commander check reads
+  `!Contains("Legendary") && !Contains("Creature")` where it needs `||`.
+- Deck statistics — colors, card types, average CMC, the curve — as pure functions. ⚠ The client
+  recomputes these live, so one shared JSON fixture is checked into both sides with a test each
+  asserting the same numbers. Two implementations of the same arithmetic drift silently otherwise.
+
+### Card data
+
+- Typed clients through `IHttpClientFactory`, `Microsoft.Extensions.Http.Resilience` honoring
+  `Retry-After`, and a token-bucket limiter — not `Thread.Sleep(200)` on the request thread.
+- ⚠ Scryfall now rejects requests with no `User-Agent` and `Accept`, and answers 403, which reads as
+  "the API is down". Set both and keep a test asserting the requirement is real.
+- Delete `.Replace("_", string.Empty)`, which runs over the entire JSON payload to make snake_case
+  match PascalCase and corrupts every value containing an underscore. Use a snake_case naming policy.
+- ⚠ **Upstream failure is currently invisible, and that is the first thing to fix.** The deployed site
+  shows the shape of it: `/Spoilers` answers 500, a search for `Island` reports "0 results", and
+  Black Lotus reports "Card Not Found". One cause, three symptoms. `RequestEngine.cs:38-49` catches
+  `WebException`, reads the error body into `errorText`, discards it behind `// log errorText`, and
+  returns `string.Empty`; `ScryfallRequestEngine.cs:29-31` turns that into `new T()` with a null
+  `Data`; and `ScryfallRequestEngine.cs:423` then calls `.Where(...)` on it, which is the 500. The
+  other pages swallow it and render an empty result. **Why Scryfall refuses cannot be determined from
+  outside, because the response body that says so is the one being thrown away** — a missing
+  `User-Agent` is the likely cause but is not established. The new client surfaces upstream failures
+  rather than converting them to empty results.
+- Batch through `POST /cards/collection`, max 75 identifiers. `VerifyCardList` currently calls
+  Scryfall twice per card, so a 100-card deck is ~200 requests and ~40s of sleep; it becomes two
+  requests.
+- Real caching — there is none today. `ScryfallCache` is unreachable dead code and every DB cache is
+  commented out, so every page view hits Scryfall live.
+- ⚠ **Rebuild TCGPlayer product-id resolution; do not port it.** The `SetName` filter is commented
+  out, so it takes the numerically lowest of the first five name matches and caches it keyed by
+  (name, set) — every printing of a card reports the same wrong price. `Card.TcgPlayerId` already
+  arrives from Scryfall per printing and the old code never reads it.
+
+### Auth
+
+- `Pluperfect.Jwt`. The JWT rides in an `HttpOnly` cookie, not an `Authorization` header, so the page
+  holds no credential. ⚠ CSRF is therefore mandatory, not optional: `OriginFilter`,
+  `AntiforgeryFilter`, and `SameSite=Lax`, all three. There is no bearer-header mode and one must not
+  be added.
+- `IRefreshTokenStore` against the MySQL context. ⚠ `RedeemAsync` is **one transaction** — read,
+  revoke, insert. Split across three calls, two concurrent refreshes interleave and either both
+  succeed, defeating single-use, or both fail and sign a legitimate user out.
+- Argon2id via `Konscious.Security.Cryptography`, after Docketflow's `StringHasher`. ⚠ **Not its
+  `MemorySize`** — Docketflow uses 1 GB per hash in Release, which on a shared API box is an
+  availability problem rather than a security win on an endpoint anyone can reach.
+- Activation and password-reset links as Data Protection `ITimeLimitedDataProtector` payloads with no
+  database rows, one protector per purpose, after PokéStory's `SiteTokens`. The reset token carries a
+  fingerprint of the hash it was issued against, which makes it single-use without a used-tokens
+  table. ⚠ All of it depends on the key ring being persisted to a fixed path — `StateDirectory=` in
+  the unit, which fails quietly by logging everyone out on every restart.
+- Lockout and rate limiting, neither of which exists today.
+- Gone by construction: the open redirect at `AccountController.cs:87`, and the `MemoryCache` holding
+  fully-materialized users including `PasswordHash` and `PasswordSalt` for seven days.
+- ⚠ The client holds nothing in `localStorage` or `sessionStorage`. `createAuthClient` from
+  `@pluperfect/jwt` replaces a hand-rolled fetch wrapper; its single-flight refresh is load-bearing,
+  because six concurrent 401s without it look like a stolen token being replayed and revoke every
+  session.
+
+### Endpoints
+
+One controller file per resource: health, auth, account, profiles, cards, sets, collections, decks,
+lists, contact. Attribute-routed.
+
+- Collection and deck writes are one transaction on one `DbContext`. The old
+  `AddOrUpdateUserCollectionCard` deletes through a second nested context that commits independently,
+  so a failure between the delete and the re-insert loses the user's whole collection.
+- Import (resolve against Scryfall) and save (write) are separate endpoints. That split is what makes
+  a 100-card save fast and the card-by-card builder possible.
+- Private collections and profiles answer **404, not 403** — a 403 confirms the thing exists.
+
+### Client
+
+React 19 + Vite + TS + `react-router-dom`, one hand-written `index.css` driven by `:root` custom
+properties. No Tailwind, no CSS modules, no component libraries — matching `Compass.Site`.
+
+- Keep the visual identity: the Bootswatch Darkly palette as tokens, Lato self-hosted via
+  `@fontsource`, and the four icon fonts (Mana, Keyrune, MPlantin, Open Iconic) shipped **woff2 only**
+  — there are currently nineteen files across five formats.
+- Port the four bespoke stylesheets, which are already custom-property-driven: the animated Black
+  Lotus loader, the color pie, the double-faced card flip, and the foil rainbow. ⚠ `RainbowText.css`
+  is 790 lines of `nth-of-type` delay rules and collapses to one `calc(var(--i) * -0.2s)`.
+- ⚠ **Symbol rendering is a component, not string replacement.** `RenderManaSymbols` is ~55 chained
+  `.Replace` calls emitting markup through `@Html.Raw`. One regex over `\{[^}]+\}` and a lookup,
+  returning `ReactNode[]` so React escapes the text halves for free. Loyalty abilities get a separate
+  pass anchored to line starts; the current code matches `+1:` inside reminder text.
+- ⚠ **Markdown never becomes an HTML string.** `MarkdownHelper.RemoveProhibitedTags` is a denylist
+  stripping only `<script>` and `<style>`, applied to user-authored collection descriptions before
+  `@Html.Raw` — live stored XSS. The server returns the source; the client renders to React elements
+  and rejects any link scheme that is not http, https, or mailto. ⚠ Do not copy
+  `Compass.Site/src/components/Markdown.tsx` wholesale: it uses `dangerouslySetInnerHTML` correctly,
+  because its input is trusted, and Forty Life's is the opposite. Make it an oxlint error.
+- `TempData["AlertMsg"]`, raw Bootstrap HTML built by string concatenation with server error text
+  interpolated in, becomes `{ severity, message }` with the banner owned by the client.
+- Paging. `CardSearchRequest`, `CardListRequest`, and `CardPrintingsRequest` all drain Scryfall's
+  `has_more` into memory server-side, and the spoiler page renders a whole set at once.
+- Mobile: every page works at 360px, and the nav collapses to a hamburger with the pathname effect
+  that closes it on client-side navigation.
+- Legacy redirects for the five old query-string URLs, or every existing bookmark lands on the 404.
+
+### Deck builder
+
+⚠ **Last, and behind an unlinked route**, so everything else can go live without it. It is the
+largest piece of new work here and the only one with no existing behavior to check against — all four
+controller actions are `return View()` and two of the three views are empty.
+
+Three columns on desktop, tabs narrow. Search-and-add with an `AbortController` per keystroke; zones
+(main, sideboard, commander, maybeboard) with HTML5 drag **and** a "Move to…" menu on every row,
+because drag alone is unusable without a mouse; statistics recomputed in the browser from the shared
+fixture's functions.
+
+### Content
+
+- `Home/Contact.cshtml` is untouched Visual Studio scaffolding — "One Microsoft Way, Redmond WA",
+  `Support@example.com` — with no `Contact` action behind it. ⚠ It ships with real details or it does
+  not ship. The endpoint may land first.
+- `Home/About.cshtml` is the product vision and mostly still holds, but three statements in it are
+  false and must not be carried across: it promises card suggestions and a "Maybe" category, which is
+  the feature being cut; it says card data "is retrieved, cached, and stored", and there is no caching
+  at all; and it says the repository is on "a dedicated GitLab instance", which is GitHub.
+- `Home/Help.cshtml` links a Markdown specification with an empty `href=""`.
+- `Home/Index.cshtml` carries a hardcoded changelog dated 3.27.2019 with a comment apologizing for
+  being hardcoded. It becomes data in `src/content/`, or it goes.
+- Copy lives in `src/content/*.ts` as typed data, with anything placeholder marked and filtered out of
+  production builds.
+
+### Mail and captcha
+
+- `Pluperfect.Mail` over Postmark. ⚠ No SMTP client is written and no mail seam is invented — a
+  hand-rolled `IMailer`/`MailRequest` is a local copy to delete, not something to author. Note
+  `DOTNET_FRAMEWORK_TO_LINUX_PLAYBOOK.md` §5 still says the library does not exist yet and tells you
+  to define those types; `ADOPTING_SHARED_LIBRARIES.md` supersedes it.
+- **Three transports, and the precedence is silent.** `Mail:PickupDirectory` wins, then
+  `Mail:MailpitUrl`, then `Mail:ServerToken`. Development is committed with the pickup directory,
+  because that needs nothing installed and a fresh clone works. Mailpit is the nicer option for
+  testing activation and reset links — it keeps every message on its own page with working links,
+  over an HTTP Send API rather than SMTP — but switching to it means **removing** the pickup
+  directory line, not just adding `MailpitUrl`. CLAUDE.md's port matrix puts one Mailpit at
+  `http://localhost:8025` for everything run from source; a dev container gets its own on a port from
+  Forty Life's block.
+- `From:` becomes `no-reply@forty.life`. Today it is `no-reply@mail.tm14.life`, a domain nobody owns,
+  which can never authenticate. `App_Data/smtp-pwd.txt` is deleted, not migrated.
+- `App_Data/ActivationEmail.html` is a content template trapped in a gitignored secrets folder, so a
+  fresh clone cannot send mail. It is committed, and gains `WebUtility.HtmlEncode` at every
+  substitution — the user-controlled display name currently goes in raw.
+- Registration commits the user and token in a transaction, then **enqueues** the mail. Today an SMTP
+  failure after `SaveChanges()` is swallowed and reported as "that email is already registered",
+  which is both a lie and unrecoverable.
+- `Pluperfect.hCaptcha` replaces reCAPTCHA on `register`, `resend-activation`, `forgot-password`, and
+  `contact`. ⚠ **hCaptcha has no score** — the current `score > 0.5m` threshold is dropped, not
+  translated. The three Vite mitigations (dedupe React, exclude both packages from pre-bundling, build
+  both siblings before installing) are all required and all fail silently.
+
+### Tests
+
+- **Server:** NUnit on SQLite through `IDatabaseHost`. A fresh clone runs them with no database
+  server, no password, and no environment variable.
+- **Client unit:** Jest in jsdom, mocking the API, the router, and child pieces the unit does not own.
+- **End to end:** Playwright against the built client, the real API, and SQLite, mocking only outside
+  services — here, hCaptcha. ⚠ CI never runs it automatically: a separate `e2e.yml` on
+  `workflow_dispatch` alone, after `KSU_EuroSoft/.github/workflows/e2e.yml`.
+
+### CI and deploy artifacts
+
+- `client.yml` and `api.yml`, one workflow per concern so each gets its own badge, **and the badges go
+  in the README in the same change**. Name each workflow for its concern, because the badge renders
+  that name.
+- ⚠ Check Forty Life out into a subdirectory and the three siblings beside it, or every relative path
+  resolves to nothing. ⚠ The checkout depth must match the `..` count in the references, and a `run:`
+  step reaches a sibling through `$GITHUB_WORKSPACE`, never a counted `..`.
+- ⚠ Assert both that the libraries built `bin/Release` **and that they produced no `bin/Debug`** — a
+  broken solution build produces both, so checking only for Release passes while the bug is live.
+- ⚠ Never bump an action major to match a neighbor. Resolution happens before any `if:` is evaluated,
+  so a tag-only step can break every push in the repository.
+- `deploy/api.forty.life.caddy`, `deploy/fortylife-api.service`, an activate script that validates its
+  sha argument and rolls back on a failed health check, and `deploy/forty.life.caddy` for the client.
+  Kestrel on a Unix socket under `RuntimeDirectory=`; ⚠ no CORS headers in the Caddy fragment, because
+  the application owns CORS and a duplicated `Access-Control-Allow-Origin` is rejected outright.
+- Run `node C:\Users\Matt\.claude\playbooks\tools\lint-workflows.ts` and `audit-deploy-parity.ts`
+  before calling the workflows done.
+
+### Hosting
+
+`SERVER_PLAYBOOK.md`, after everything above. Deploy on a `v*` tag only; `workflow_dispatch` runs
+every check and deploys nothing.
+
+## Open — needs Matt
+
+- ⚠ **Two unmerged paths from the pull, which only you can resolve.** `git pull` brought in three
+  merged Dependabot PRs and left `FortyLife.App/packages.config` and
+  `FortyLife.DataAccess/packages.config` as `UD` — deleted here, modified there. Their content has
+  been carried across to `Server/…` already, byte for byte, so nothing Dependabot did is lost; what
+  remains is telling git the old paths are gone.
+- ⚠ **Those Dependabot bumps are half-applied on `main`, and this predates the move.** Only
+  `packages.config` was updated — the `.csproj` HintPaths were not. So `main` asks for
+  `Newtonsoft.Json 13.0.1` while the csproj still points at `packages\Newtonsoft.Json.12.0.1\`, and
+  the same for `Microsoft.Owin 4.2.2`, `Microsoft.Owin.Security.Cookies 4.2.2`, and
+  `Microsoft.AspNet.Identity.Owin 2.2.4`. It builds today only because the old package folders are
+  still on disk; a clean clone plus `nuget restore` would fetch the new versions and miss them.
+  Left alone deliberately: editing HintPaths on a project that publishes over Web Deploy to a live
+  site is a deployment-shaped risk, and the whole legacy tree is deleted at cutover. Worth knowing
+  if any build of it is ever needed from clean.
+
+- **An hCaptcha site key and secret** for `forty.life`, before the captcha-gated forms work outside
+  development. The published test key covers development.
+- **A Postmark server token** (not an account token) and `forty.life` verified with its DKIM records
+  published, before mail leaves the pickup directory. Set in the box's `0600` `EnvironmentFile`, ⚠
+  never in a CI secret — CI has no reason to send mail.
+- **`Jwt__SigningKey`**, at least 32 bytes, in the environment. Development runs on the library's
+  development key.
+- **DNS for `api.forty.life`**, before the first deploy.
+- **The database password rotation** at the top of this board, which is independent of all of it.
+- **Whether the deployed site is serving injected content.** A fetch of `https://forty.life/` returns
+  a block of unrelated external shoe and jersey links in the page HTML. `Views/Home/Index.cshtml`
+  contains nothing of the sort, so it is either injected into the deployed files or added by the
+  host. Unverified, and it does not change any of the work above, since the new site is built from
+  this repository and the database starts empty — but a public site serving spam is worth knowing
+  about, and the old box is being decommissioned either way.
+
+## Suggestions for the shared libraries
+
+Not Forty Life's to change — an edit there reaches every consumer — so recorded for Matt to decide.
+
+- **`Pluperfect.Jwt` cannot guarantee its own signing-key check fires.** `JwtIssuer` validates the
+  key in its constructor, and its comment says so explicitly: *"Checked here rather than left to the
+  first login."* But `AddPluperfectJwt` registers it with `TryAddSingleton`, so for a consumer that
+  never resolves it at startup the check happens on the first sign-in instead — which is the outcome
+  the comment exists to prevent. `PokéStory` and `TabletopGameTracker` will hit the same thing as
+  they adopt it. An `IValidateOptions<PluperfectJwtOptions>` enforcing presence and length, or a
+  one-line hosted service that resolves `JwtIssuer`, would make the guarantee the library's rather
+  than each consumer's. Forty Life resolves it explicitly in the meantime.
+- **`ADOPTING_SHARED_LIBRARIES.md` does not mention `Mail:MailpitUrl`.** The library has three
+  transports; the playbook's configuration table lists two, so Mailpit is discoverable only by
+  reading the library or by triggering the startup error, which is how it surfaced here.
+
+## Playbook corrections found while reading
+
+Not Forty Life's work, but recorded so they are not rediscovered:
+
+- `MVC5_TO_REACT_PLAYBOOK.md` §3.5's auth-mechanism list predates `Pluperfect.Jwt` and still files
+  bearer tokens under "a redesign, not a port. Treat as its own project." It should point at
+  `ADOPTING_SHARED_LIBRARIES.md`, say the JWT rides in a cookie, and say that CSRF is therefore
+  mandatory rather than conditional on keeping cookie auth.
+- `DOTNET_FRAMEWORK_TO_LINUX_PLAYBOOK.md` §5 tells the reader to author `IMailer`, `MailRequest`, and
+  a `FileMailer` because `Pluperfect.Mail` "does not exist yet". It shipped. An agent following §5 in
+  good faith writes exactly the types the adoption playbook then asks it to delete.

@@ -1,0 +1,89 @@
+using System.Text.Json.Serialization;
+using FortyLife.Api.Configuration;
+using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Options;
+using Pluperfect.HCaptcha;
+using Pluperfect.Jwt;
+using Pluperfect.Mail;
+
+const string CorsPolicy = "FortyLife";
+
+var builder = WebApplication.CreateBuilder(args);
+
+// A no-op off systemd, so it costs nothing here. Without it, Type=notify in the unit times out and
+// systemd restart-loops the service.
+builder.Host.UseSystemd();
+
+builder.Services.AddSingleton<IValidateOptions<CorsSettings>, CorsSettingsValidator>();
+builder.Services.AddOptions<CorsSettings>()
+    .Bind(builder.Configuration.GetSection(CorsSettings.Section))
+    .ValidateOnStart();
+
+// Kestrel listens on a Unix socket in production, and a Unix socket has no peer address, so
+// Connection.RemoteIpAddress is null. A rate limiter partitioning on it would put every visitor on
+// the internet into one bucket, and the collection view counter would credit every view on the site
+// to one address.
+//
+// The two clears are required rather than tidying: the default check honours the header only when
+// the immediate peer is a recognised address, which over a socket can never match. This is safe
+// ONLY because filesystem permissions on the socket are the trust boundary - the identical
+// configuration on a TCP port lets anyone spoof their address.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownProxies.Clear();
+    options.KnownIPNetworks.Clear();
+});
+
+// Resolved through DI rather than read during registration: configuration read at registration time
+// captures whatever happened to be composed at that moment, which under a test host is not the
+// final value, and it fails silently while looking correct in source.
+builder.Services.AddCors();
+builder.Services.AddOptions<CorsOptions>()
+    .Configure<IOptions<CorsSettings>>((cors, settings) => cors.AddPolicy(
+        CorsPolicy,
+        policy => policy
+            .WithOrigins(settings.Value.AllowedOrigins)
+            .AllowCredentials()
+            .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+            .WithHeaders("Content-Type", "X-CSRF-TOKEN")));
+
+builder.Services.AddPluperfectMail(builder.Configuration);
+
+// The second argument is the environment gate on the captcha bypass, and the third pair are the
+// equivalent for the signing key and the cookie's Secure attribute. All default to the safe answer,
+// so forgetting one fails closed. They are parameters rather than environment checks inside the
+// libraries, because a library that reads its host behaves differently depending on who hosts it.
+builder.Services.AddPluperfectHCaptcha(builder.Configuration, builder.Environment.IsDevelopment());
+builder.Services.AddPluperfectJwt(
+    builder.Configuration,
+    allowDevelopmentKey: builder.Environment.IsDevelopment(),
+    secureOrigin: !builder.Environment.IsDevelopment());
+
+// Enums cross the wire as names, so the client gets a readable union type instead of an integer
+// whose meaning lives in another repository.
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+var app = builder.Build();
+
+// JwtIssuer checks the signing key - present, and at least 32 bytes - in its constructor, and it is
+// registered with TryAddSingleton, so nothing builds it until the first request that needs a token.
+// Resolving it here turns "the first person to sign in gets a 500" into "the unit does not start",
+// which is where systemd reports it. Development derives a key from the issuer, so this is inert
+// there.
+_ = app.Services.GetRequiredService<JwtIssuer>();
+
+app.UseForwardedHeaders();
+
+// CORS before authentication: a rejected preflight must still carry CORS headers, or the browser
+// reports an opaque failure instead of the real one.
+app.UseCors(CorsPolicy);
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();

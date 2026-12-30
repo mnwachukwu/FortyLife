@@ -1,0 +1,41 @@
+<Project>
+
+  <!--
+    FortyLife.App, FortyLife.Core and FortyLife.DataAccess are .NET Framework projects built without
+    the .NET SDK, and none of the settings below applies to them: TreatWarningsAsErrors turns their
+    three standing warnings into errors, and ImplicitUsings, AnalysisLevel and
+    RestorePackagesWithLockFile have no meaning outside the SDK. Removing those projects removes this
+    condition with them.
+  -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'FortyLife.App' And '$(MSBuildProjectName)' != 'FortyLife.Core' And '$(MSBuildProjectName)' != 'FortyLife.DataAccess'">
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- A warning that reaches main is a warning nobody will ever fix. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+
+    <!-- Reproducible restores; CI restores in locked mode. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+    <!--
+      Load bearing for the sibling ProjectReferences to Pluperfect.Mail, Pluperfect.hCaptcha and
+      Pluperfect.Jwt. A solution build maps configurations only for the projects the solution
+      contains, and unsets Configuration when it walks out to one it does not, so the shared
+      libraries build Debug and a Release output quietly ships their unoptimized assemblies. Nothing
+      warns. It has to cover every project between the entry project and the outward reference, which
+      is why it sits here rather than on the project holding the references.
+    -->
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
+  </PropertyGroup>
+
+</Project>

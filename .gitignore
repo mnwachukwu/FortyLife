@@ -1,27 +1,33 @@
-\.vs/
-packages/
-FortyLife\.App/Properties/PublishProfiles/
-
-FortyLife\.Core/bin/
-FortyLife\.Core/obj/
-
-FortyLife\.DataAccess/bin/
-FortyLife\.DataAccess/obj/
-FortyLife\.DataAccess/App_Data/
-
-FortyLife\.App/bin/
-FortyLife\.App/obj/
-FortyLife\.App/App_Data/
-
-FortyLife\.Database/bin/
-FortyLife\.Database/obj/
-FortyLife.App/Properties/PublishProfiles/
-
-
-FortyLife\.App/Web\.Release\.config
-
-FortyLife\.sln\.DotSettings\.user
-
+# Build output and IDE state
+bin/
+obj/
+.vs/
 *.user
 
-FortyLife.App/Web.config
+# Restored by `nuget restore`; never committed.
+Server/packages/
+
+# Web.config is GENERATED at build time from the tracked Web.Base.config by the
+# BeforeBuild TransformXml target, and the generated copy holds the database
+# password. Web.Release.config holds it too.
+Server/FortyLife.App/Web.config
+Server/FortyLife.App/Web.Release.config
+
+# Secrets read at runtime: the SMTP password, the TCGPlayer private key and
+# access token, and both reCAPTCHA keys. Never committed, and the history is
+# clean of them - keep it that way.
+Server/FortyLife.App/App_Data/
+
+# Publish profiles carry the deployment host and credentials.
+Server/FortyLife.App/Properties/PublishProfiles/
+
+# Client
+Client/node_modules/
+Client/dist/
+
+# The dev launcher writes the dev database password here.
+.env.dev
+
+# Mail:PickupDirectory. Every message the API would have sent, as .eml - activation and
+# password-reset links included.
+mail-drop/

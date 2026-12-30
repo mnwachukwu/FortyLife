@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>FortyLife.Api</RootNamespace>
+    <UserSecretsId>ef4373d7-7f67-45e3-a328-8eebf8175b2e</UserSecretsId>
+
+    <!-- Reported by /health, so a deploy can be identified without shelling into the box. -->
+    <Version>2.0.0</Version>
+
+    <!--
+      A framework-dependent publish onto a minimal Debian has no libicu. The cost is that
+      culture-aware comparison behaves as invariant, which shows up in one place: accented card names
+      such as "Lim-Dul's Vault" and "AEther Vial" sort by code point rather than by collation. Every
+      sort the API performs names its comparer explicitly for that reason.
+    -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      Sibling checkouts, not packages. All three repositories sit beside this one under D:\Repos, so
+      the three .. walk up to the directory holding them all and back down. Counted from here: a
+      project at a different depth needs a different number of them, and getting it wrong resolves to
+      a path inside this repository where nothing exists. CI reproduces this layout by checking the
+      repository out into a subdirectory.
+
+      None is pinned to a ref, so consumers build against each library's default branch.
+    -->
+    <ProjectReference Include="..\..\..\Pluperfect.Mail\src\Pluperfect.Mail\Pluperfect.Mail.csproj" />
+    <ProjectReference Include="..\..\..\Pluperfect.hCaptcha\src\Pluperfect.HCaptcha\Pluperfect.HCaptcha.csproj" />
+    <ProjectReference Include="..\..\..\Pluperfect.Jwt\src\Pluperfect.Jwt\Pluperfect.Jwt.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      Development-only settings must not travel to a box. The captcha bypass is already gated on the
+      environment, but shipping the file that switches it on is one accident closer than it needs to
+      be.
+    -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+</Project>
