@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
 using FortyLife.Api.Configuration;
+using FortyLife.Api.Infrastructure;
+using FortyLife.Data;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
@@ -49,6 +51,19 @@ builder.Services.AddOptions<CorsOptions>()
             .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
             .WithHeaders("Content-Type", "X-CSRF-TOKEN")));
 
+builder.Services.AddSingleton<IValidateOptions<DatabaseSettings>, DatabaseSettingsValidator>();
+builder.Services.AddOptions<DatabaseSettings>()
+    .Bind(builder.Configuration.GetSection(DatabaseSettings.Section))
+    .ValidateOnStart();
+
+// MySQL for the application. Tests replace this one registration with a SQLite host, which is the
+// whole of the seam: nothing else in the application knows which database it is talking to.
+builder.Services.AddSingleton<IDatabaseHost, MySqlDatabaseHost>();
+builder.Services.AddDbContext<FortyLifeDbContext>((provider, options) =>
+    provider.GetRequiredService<IDatabaseHost>().Configure(
+        options,
+        provider.GetRequiredService<IOptions<DatabaseSettings>>().Value.FortyLife));
+
 builder.Services.AddPluperfectMail(builder.Configuration);
 
 // The second argument is the environment gate on the captcha bypass, and the third pair are the
@@ -75,6 +90,8 @@ var app = builder.Build();
 // which is where systemd reports it. Development derives a key from the issuer, so this is inert
 // there.
 _ = app.Services.GetRequiredService<JwtIssuer>();
+
+await DatabaseStartup.PrepareAsync(app.Services);
 
 app.UseForwardedHeaders();
 

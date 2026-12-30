@@ -19,6 +19,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pluperfect.HCaptcha", "..\.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pluperfect.Jwt", "..\..\Pluperfect.Jwt\src\Pluperfect.Jwt\Pluperfect.Jwt.csproj", "{ECF97DBE-FD3B-488C-BA7D-C9949CC0980C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FortyLife.Data", "FortyLife.Data\FortyLife.Data.csproj", "{4B24AC7C-1594-4973-BBDD-F62FE2CD8BF9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FortyLife.Data.Tests", "FortyLife.Data.Tests\FortyLife.Data.Tests.csproj", "{D07DBCB6-1622-40C3-94EC-769EAEE3FEF6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -113,6 +117,30 @@ Global
 		{ECF97DBE-FD3B-488C-BA7D-C9949CC0980C}.Release|x64.Build.0 = Release|Any CPU
 		{ECF97DBE-FD3B-488C-BA7D-C9949CC0980C}.Release|x86.ActiveCfg = Release|Any CPU
 		{ECF97DBE-FD3B-488C-BA7D-C9949CC0980C}.Release|x86.Build.0 = Release|Any CPU
+		{4B24AC7C-1594-4973-BBDD-F62FE2CD8BF9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4B24AC7C-1594-4973-BBDD-F62FE2CD8BF9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4B24AC7C-1594-4973-BBDD-F62FE2CD8BF9}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{4B24AC7C-1594-4973-BBDD-F62FE2CD8BF9}.Debug|x64.Build.0 = Debug|Any CPU
+		{4B24AC7C-1594-4973-BBDD-F62FE2CD8BF9}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{4B24AC7C-1594-4973-BBDD-F62FE2CD8BF9}.Debug|x86.Build.0 = Debug|Any CPU
+		{4B24AC7C-1594-4973-BBDD-F62FE2CD8BF9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4B24AC7C-1594-4973-BBDD-F62FE2CD8BF9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4B24AC7C-1594-4973-BBDD-F62FE2CD8BF9}.Release|x64.ActiveCfg = Release|Any CPU
+		{4B24AC7C-1594-4973-BBDD-F62FE2CD8BF9}.Release|x64.Build.0 = Release|Any CPU
+		{4B24AC7C-1594-4973-BBDD-F62FE2CD8BF9}.Release|x86.ActiveCfg = Release|Any CPU
+		{4B24AC7C-1594-4973-BBDD-F62FE2CD8BF9}.Release|x86.Build.0 = Release|Any CPU
+		{D07DBCB6-1622-40C3-94EC-769EAEE3FEF6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D07DBCB6-1622-40C3-94EC-769EAEE3FEF6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D07DBCB6-1622-40C3-94EC-769EAEE3FEF6}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{D07DBCB6-1622-40C3-94EC-769EAEE3FEF6}.Debug|x64.Build.0 = Debug|Any CPU
+		{D07DBCB6-1622-40C3-94EC-769EAEE3FEF6}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{D07DBCB6-1622-40C3-94EC-769EAEE3FEF6}.Debug|x86.Build.0 = Debug|Any CPU
+		{D07DBCB6-1622-40C3-94EC-769EAEE3FEF6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D07DBCB6-1622-40C3-94EC-769EAEE3FEF6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D07DBCB6-1622-40C3-94EC-769EAEE3FEF6}.Release|x64.ActiveCfg = Release|Any CPU
+		{D07DBCB6-1622-40C3-94EC-769EAEE3FEF6}.Release|x64.Build.0 = Release|Any CPU
+		{D07DBCB6-1622-40C3-94EC-769EAEE3FEF6}.Release|x86.ActiveCfg = Release|Any CPU
+		{D07DBCB6-1622-40C3-94EC-769EAEE3FEF6}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

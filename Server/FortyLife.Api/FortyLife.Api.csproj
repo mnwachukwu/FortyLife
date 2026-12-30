@@ -21,6 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\FortyLife.Data\FortyLife.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!--
       Sibling checkouts, not packages. All three repositories sit beside this one under D:\Repos, so
       the three .. walk up to the directory holding them all and back down. Counted from here: a

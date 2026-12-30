@@ -1,0 +1,12 @@
+# EF Core writes everything in this folder, and `dotnet ef migrations add` rewrites it. Rules that
+# ask for a hand-written style cannot be satisfied here: the fix would be an edit to generated code
+# that the next migration discards.
+#
+# Scoped to this folder rather than switched off for the project, so the same rules still apply to
+# the entities, the context, and the database host beside it.
+
+[*.cs]
+
+# CA1861: prefer static readonly fields over constant array arguments. The generator emits
+# `columns: new[] { ... }` inline for every composite index.
+dotnet_diagnostic.CA1861.severity = none

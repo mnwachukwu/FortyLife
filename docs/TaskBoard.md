@@ -98,26 +98,56 @@ explicit resolve the service starts, reports healthy, and fails for the first pe
 Proved both ways: no key and a 20-byte key each stop startup naming the exact problem; a 32-byte key
 starts.
 
-### Data
+### Data — what is left
 
-- EF Core + Pomelo on MySQL 8, `utf8mb4`. Server version pinned in configuration, not `AutoDetect`.
-- ⚠ **Two package version lines, deliberately.** There is no Pomelo build for EF Core 10, so
-  ASP.NET Core sits on the 10 line and EF on the 9 line. Look the current patches up rather than
-  copying another repo's props file.
-- `IDatabaseHost` with a MySQL implementation for the app and a SQLite one for tests, after Nexus.
-- ⚠ `FortyLife.DataAccess` references `System.Web.Mvc` through
-  `<HintPath>..\FortyLife.App\Bin\System.Web.Mvc.dll</HintPath>` — it reaches into the web project's
-  *output directory* for a `System.Web` assembly. That is unresolvable on a clean build, because
-  `FortyLife.App` builds after it, so the solution carries an MSB3245 warning from cold. Nothing in
-  the new data project references `System.Web` at all.
-- `DatabaseStart.WaitAsync` — retries while the server is not answering for about five minutes,
-  logs once when it starts waiting and once when the database answers. A refusal waiting cannot fix,
-  such as a wrong password, still fails at once. Unit-tested with a fake and a 1ms pause.
-- Schema designed fresh, which starting clean makes free: `CollectionCard` gets a surrogate key with
-  a unique index rather than a four-column PK on a mutable card name; `Email` bounded and unique;
-  `Decks` its own table rather than TPH on `Collections`; `CmcCount` a child table; no `Suggestions`,
-  no `PrimitiveListHandler`, no orphan `Cards`/`CardFaces`.
-- `DateTimeOffset.UtcNow` throughout. Every timestamp in the old schema is server-local.
+`FortyLife.Data` holds the entities, the context, `IDatabaseHost` with its MySQL implementation,
+`DatabaseStart.WaitAsync`, and the `Initial` migration. `FortyLife.Data.Tests` proves it on SQLite.
+Tables so far: `Users`, `Collections`, `CollectionCards`, `RefreshTokens`. What remains:
+
+- `Decks`, `DeckCards`, and `DeckCmcCounts` — its own table rather than TPH on `Collections`, with
+  the CMC curve as a child table because EF6 silently never persisted the old `Dictionary<int, int>`.
+  Waits on the deck builder.
+- `CollectionViews` — the audit row behind the view counter, with a unique index on
+  `(CollectionId, IpHash, ViewedDate)` so one view per address per day is the **database's** rule
+  rather than application logic that can race.
+- `CardCache` and `SetCache` — ⚠ **store the serialized payload as JSON, not a shredded relational
+  model.** Shredding is what made the old one unmaintainable: 60 columns, a `_String` twin for every
+  list, and `PrimitiveListHandler`, which could write a comma-joined list and had no parse
+  counterpart. A JSON column plus a `FetchedUtc` sweep is the whole thing.
+- The `Format` and `Zone` enums are stored **as strings, not ordinals.** CLAUDE.md's rule about two
+  copies of an enum applies the moment the client gets one, and a stored ordinal silently reads as
+  its neighbor after any reorder.
+
+⚠ **The API now needs a connection string to start at all**, by design — it waits for its database
+rather than serving without one. `ConnectionStrings__FortyLife` in the environment on a box;
+`dotnet user-secrets` on this machine. Startup fails naming the key when it is absent.
+
+⚠ **The schema tests build tables with `EnsureCreated`, which reads the model, not the migrations.**
+So they check the model's constraints and say nothing about whether the migration SQL produces the
+same shape. A migration is verified by applying it to a real MySQL, which is a deployment step.
+
+### What the data layer cost to get right
+
+Four things that were not obvious and will recur:
+
+- **Pomelo 9.0.0's floor for `MySqlConnector` is 2.4.0, which carries GHSA-473q-m89c-ghf8.** The
+  NuGet audit plus warnings-as-errors turned it into a failed restore rather than something that
+  shipped. Pinned explicitly to 2.6.2, the same way the fleet pins MimeKit under MailKit.
+- **MySQL has no type that preserves a UTC offset.** `DateTimeOffset` is converted to UTC
+  `datetime(6)` by an explicit converter, so the offset is dropped deliberately rather than silently.
+  The old schema's problem was not the type but `DateTime.Now`: local, with no offset recorded.
+- ⚠ **Analyzers fire on EF's generated migrations** — `CA1861` on the `new[] { … }` that every
+  composite index emits. There is no fleet precedent: Nexus is equally strict and simply has no
+  composite index. `Migrations/.editorconfig` scopes that one rule off for generated code, rather
+  than weakening the project or hand-editing files the next `migrations add` discards.
+- **`CA1848` wants source-generated logging.** The database wait therefore lives in
+  `Infrastructure/DatabaseStartup.cs` with `[LoggerMessage]` methods, which keeps `Program.cs`
+  composing rather than doing.
+
+⚠ `FortyLife.DataAccess` references `System.Web.Mvc` through
+`<HintPath>..\FortyLife.App\Bin\System.Web.Mvc.dll</HintPath>` — it reaches into the web project's
+*output directory* for a `System.Web` assembly, which is unresolvable on a clean build because
+`FortyLife.App` builds after it. Nothing in the new data project references `System.Web` at all.
 
 ### Containers
 
