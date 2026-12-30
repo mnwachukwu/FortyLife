@@ -1,0 +1,6 @@
+# Deny everything, then allow what a build actually needs. Dockerfile.dev copies no source at all -
+# the dev containers mount it at run time - so the context stays almost empty.
+*
+
+!Dockerfile.dev
+!Caddyfile.dev

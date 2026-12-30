@@ -41,6 +41,11 @@ Settled. Each is recorded beside the work it constrains; these are the ones that
 - **No Vite `server.proxy`.** `VITE_API_BASE_URL` points at the API's own origin in every
   environment, and the dev origin is in `Cors:AllowedOrigins`, so development issues the same
   cross-origin preflight production does.
+- **Development happens in the containers.** Matt, 30 Dec 2026. `Forty Life Dev.cmd` is the way in,
+  and the README should lead with it. Running from source stays supported and is the faster loop for
+  pure API work or attaching a debugger, but it is the fallback: it needs a local MySQL with a schema
+  and grants of its own, where the container provisions its database, account, and password itself.
+  Neither path affects the tests, which are SQLite and need nothing running.
 - **Moving the site outranks working APIs.** Matt, 30 Dec 2026: *"getting the site moved is more
   important than working apis. That can be worked out once the site is moved, and anything blocked on
   it can wait until the move."* So the card-data service gates nothing, and card rendering cannot be
@@ -149,21 +154,55 @@ Four things that were not obvious and will recur:
 *output directory* for a `System.Web` assembly, which is unresolvable on a clean build because
 `FortyLife.App` builds after it. Nothing in the new data project references `System.Web` at all.
 
-### Containers
+### Containers — what is left
 
-- `compose.dev.yaml` and `Dockerfile.dev`: API, client, MySQL, and Caddy over HTTPS at
-  `https://localhost:6210`. Source mounted read-only under `/source` and copied in by each
-  container's command, so a restart runs the latest code. No watcher, no `develop:` block, no
-  polling — `DOTNET_USE_POLLING_FILE_WATCHER=false`.
-- A `Forty Life Dev.cmd` launcher that builds, starts, writes the dev database password to
-  `.env.dev`, and asks the machine to trust Caddy's authority once.
-- Healthchecks everywhere: `start_interval: 2s`, `interval: 30s`, `retries: 3`, `timeout: 5s`, and a
-  `start_period` as long as the slowest first start — 10m for MySQL's first run, which makes its
-  database files.
-- ⚠ Prove the database wait on the real containers, both ways: restart the database and the API
-  together, then restart the API with the database stopped and start the database 40 seconds later.
-  The API comes up both times with nothing failed in its log.
-- `compose.yaml` for the release shape alongside it.
+`compose.dev.yaml`, `Dockerfile.dev`, `Caddyfile.dev`, `.dockerignore`, and `Forty Life Dev.cmd` run
+the API, MySQL 8.4, Mailpit, and Caddy. Ports from Forty Life's block: **6211** API, **6212** Mailpit,
+**6213** the dev database. What remains:
+
+- **The `fortylife-web-dev` service and Caddy's `https://localhost:6210` block.** Deferred because
+  the client does not exist, not overlooked — the API already names that origin as the one it allows.
+- **A `.sh` launcher** for macOS and Linux, as the rest of the fleet ships. Not written because it
+  cannot be tested here.
+- **`compose.yaml`** for the release shape. Arrives with hosting.
+
+#### Things in here that are load-bearing
+
+- ⚠ **Caddy has a pinned address, `172.31.255.210`, and the subnet's `ip_range` starts above it** so
+  no other container can be given it. That address is the *only* one whose `X-Forwarded-For` the API
+  believes.
+- ⚠ **Forty Life's Docker subnet is `172.31.255.208/28`, and the fleet has no registry of these.**
+  The first choice, `192/28`, collided with `docketflow-dev` and the network simply refused to
+  create. Allocated so far, found by inspecting the daemon rather than by any document:
+  `192/28` docketflow-dev, `208/28` **Forty Life**, `224/28` scorecard-dev, `240/28` scorecard.
+  Everything else in `172.31.255.0/24` is free, and the wider `172.17-172.23.0.0/16` blocks belong to
+  the projects that use the default pool. Worth a matrix in `D:\Repos\CLAUDE.md` beside the port one,
+  since the failure is the same shape as two services fighting over a port.
+- ⚠ **`ForwardedHeaders:KnownProxies` is configuration, not a constant, and the two deployments need
+  opposite values.** Production clears the list, which means believing the header from anyone — correct
+  *only* because Kestrel is on a Unix socket, which has no peer address, so filesystem permissions are
+  the trust boundary. Behind Caddy over TCP that same emptiness lets anything on the network claim any
+  address, so the dev container names Caddy and nothing else.
+- ⚠ **`Mail__PickupDirectory: ""` is what hands mail to Mailpit.** The pickup directory wins over
+  `MailpitUrl`, and `appsettings.Development.json` sets one, so adding `MailpitUrl` alone would change
+  nothing. The precedence is silent either way.
+- ⚠ **The siblings are mounted too, and the shape matters.** `Server` mounts at
+  `/source/FortyLife/Server` and the three libraries at `/source/Pluperfect.*`, so the project
+  references reach them with the same three `..` they use on disk and in CI. One level out and every
+  reference resolves to nothing.
+- The command overlays source onto the working copy with `tar --exclude=bin --exclude=obj`, so `bin`
+  and `obj` stay the container's own and a restart rebuilds incrementally rather than from cold.
+
+#### Proved, not assumed
+
+Restarting the API with the database stopped and starting the database 40 seconds later: the API
+logged `Waiting for the database to answer`, then `The database answered after 21s`, then listened —
+nothing failed. It waited 21 of the 40 because its own restart spent the rest rebuilding.
+
+⚠ **Still unproven: whether the API sees the real client address through Caddy.** The forwarded-header
+configuration is in place and the trusted proxy is correct, but nothing echoes the address back, so
+it becomes observable only when rate limiting or the view counter exists. Check it then rather than
+assuming it; getting it wrong puts every visitor in one bucket and is silent.
 
 ### Application layer
 

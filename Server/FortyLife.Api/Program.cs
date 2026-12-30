@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json.Serialization;
 using FortyLife.Api.Configuration;
 using FortyLife.Api.Infrastructure;
@@ -22,21 +23,30 @@ builder.Services.AddOptions<CorsSettings>()
     .Bind(builder.Configuration.GetSection(CorsSettings.Section))
     .ValidateOnStart();
 
-// Kestrel listens on a Unix socket in production, and a Unix socket has no peer address, so
-// Connection.RemoteIpAddress is null. A rate limiter partitioning on it would put every visitor on
-// the internet into one bucket, and the collection view counter would credit every view on the site
-// to one address.
-//
-// The two clears are required rather than tidying: the default check honours the header only when
-// the immediate peer is a recognised address, which over a socket can never match. This is safe
-// ONLY because filesystem permissions on the socket are the trust boundary - the identical
-// configuration on a TCP port lets anyone spoof their address.
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
-{
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.KnownProxies.Clear();
-    options.KnownIPNetworks.Clear();
-});
+// Without this the client address is whatever the immediate peer is - Caddy, or nothing at all over
+// a socket. A rate limiter partitioning on that puts every visitor on the internet into one bucket,
+// and the collection view counter credits every view on the site to one address. See
+// ForwardedHeadersSettings for which peers are believed and why that differs by deployment.
+builder.Services.AddOptions<ForwardedHeadersSettings>()
+    .Bind(builder.Configuration.GetSection(ForwardedHeadersSettings.Section));
+
+builder.Services.AddOptions<ForwardedHeadersOptions>()
+    .Configure<IOptions<ForwardedHeadersSettings>>((forwarded, settings) =>
+    {
+        forwarded.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+        // Cleared rather than left at the defaults either way: the default lists hold the loopback
+        // addresses, so leaving them would silently believe a header from localhost and nothing else.
+        forwarded.KnownProxies.Clear();
+        forwarded.KnownIPNetworks.Clear();
+
+        // Named proxies mean a TCP hop, where only those addresses are believed. None means a Unix
+        // socket, where no address can match and the socket's permissions are the boundary.
+        foreach (var proxy in settings.Value.KnownProxies)
+        {
+            forwarded.KnownProxies.Add(IPAddress.Parse(proxy));
+        }
+    });
 
 // Resolved through DI rather than read during registration: configuration read at registration time
 // captures whatever happened to be composed at that moment, which under a test host is not the

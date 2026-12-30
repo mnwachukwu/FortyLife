@@ -10,6 +10,24 @@ public sealed class CorsSettings
     public string[] AllowedOrigins { get; init; } = [];
 }
 
+/// <summary>Which peers may be believed when they say who the client is.</summary>
+/// <remarks>
+/// <para>Empty means <strong>believe the header from anyone</strong>, which is correct in production
+/// and only there: Kestrel listens on a Unix socket, a socket has no peer address, so
+/// <c>RemoteIpAddress</c> is null and no known-proxy check can ever match. Filesystem permissions on
+/// the socket are the trust boundary instead.</para>
+///
+/// <para>⚠ Behind a proxy over TCP - which is what the dev containers are - that same emptiness lets
+/// anything on the network claim any address. So the dev container names Caddy's pinned address here
+/// and nothing else is believed.</para>
+/// </remarks>
+public sealed class ForwardedHeadersSettings
+{
+    public const string Section = "ForwardedHeaders";
+
+    public string[] KnownProxies { get; init; } = [];
+}
+
 /// <summary>Where the records live.</summary>
 /// <remarks>
 /// Set as <c>ConnectionStrings__FortyLife</c> in the environment on a box, and with
