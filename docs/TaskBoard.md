@@ -183,9 +183,11 @@ the API, MySQL 8.4, Mailpit, and Caddy. Ports from Forty Life's block: **6211** 
   *only* because Kestrel is on a Unix socket, which has no peer address, so filesystem permissions are
   the trust boundary. Behind Caddy over TCP that same emptiness lets anything on the network claim any
   address, so the dev container names Caddy and nothing else.
-- ⚠ **`Mail__PickupDirectory: ""` is what hands mail to Mailpit.** The pickup directory wins over
-  `MailpitUrl`, and `appsettings.Development.json` sets one, so adding `MailpitUrl` alone would change
-  nothing. The precedence is silent either way.
+- **Mail goes to Mailpit, and the pickup directory is not used anywhere.** Matt, 30 Dec 2026: *"any
+  mail testing we need to do in this project should introduce mailpit to the container and remove any
+  old way of doing it"*. Development points at the shared Mailpit on `localhost:8025`; the container
+  overrides it with its own on 6212. ⚠ A pickup directory would win over `MailpitUrl` if one were ever
+  set, so do not reintroduce one as a "simpler" default — it silently takes over.
 - ⚠ **The siblings are mounted too, and the shape matters.** `Server` mounts at
   `/source/FortyLife/Server` and the three libraries at `/source/Pluperfect.*`, so the project
   references reach them with the same three `..` they use on disk and in CI. One level out and every
@@ -249,31 +251,22 @@ as `Front Name // Back Name`. It is documented to users in `Help.cshtml`.
 
 ### Card data
 
-- Typed clients through `IHttpClientFactory`, `Microsoft.Extensions.Http.Resilience` honoring
-  `Retry-After`, and a token-bucket limiter — not `Thread.Sleep(200)` on the request thread.
-- ⚠ Scryfall now rejects requests with no `User-Agent` and `Accept`, and answers 403, which reads as
-  "the API is down". Set both and keep a test asserting the requirement is real.
-- Delete `.Replace("_", string.Empty)`, which runs over the entire JSON payload to make snake_case
-  match PascalCase and corrupts every value containing an underscore. Use a snake_case naming policy.
-- ⚠ **Upstream failure is currently invisible, and that is the first thing to fix.** The deployed site
-  shows the shape of it: `/Spoilers` answers 500, a search for `Island` reports "0 results", and
-  Black Lotus reports "Card Not Found". One cause, three symptoms. `RequestEngine.cs:38-49` catches
-  `WebException`, reads the error body into `errorText`, discards it behind `// log errorText`, and
-  returns `string.Empty`; `ScryfallRequestEngine.cs:29-31` turns that into `new T()` with a null
-  `Data`; and `ScryfallRequestEngine.cs:423` then calls `.Where(...)` on it, which is the 500. The
-  other pages swallow it and render an empty result. **Why Scryfall refuses cannot be determined from
-  outside, because the response body that says so is the one being thrown away** — a missing
-  `User-Agent` is the likely cause but is not established. The new client surfaces upstream failures
-  rather than converting them to empty results.
-- Batch through `POST /cards/collection`, max 75 identifiers. `VerifyCardList` currently calls
-  Scryfall twice per card, so a 100-card deck is ~200 requests and ~40s of sleep; it becomes two
-  requests.
+**Live Scryfall for spoilers, bulk for everything else.** Matt, 30 Dec 2026: *"that's exactly how
+we'll keep up with spoilers. Anything else can rely on bulk data. Cards don't change once printed
+very often."* So the per-request client is the live path and is not a stopgap; bulk fills the cache
+for stable sets a few times a month and is additive — the same rows, keyed by Scryfall id, written in
+one pass instead of on demand. Bulk also wants indexed columns so search runs locally, which is a
+later migration rather than a reshape.
+
 - Real caching — there is none today. `ScryfallCache` is unreachable dead code and every DB cache is
   commented out, so every page view hits Scryfall live.
 - ⚠ **Rebuild TCGPlayer product-id resolution; do not port it.** The `SetName` filter is commented
   out, so it takes the numerically lowest of the first five name matches and caches it keyed by
   (name, set) — every printing of a card reports the same wrong price. `Card.TcgPlayerId` already
   arrives from Scryfall per printing and the old code never reads it.
+  ⚠ **Not every printing has one.** Black Lotus in Vintage Masters comes back with `tcgplayer_id`
+  absent, because an online-only set has no TCGPlayer product. The resolver reports "no price for this
+  printing" rather than falling back to another printing's id, which is the bug being removed.
 
 ### Auth
 
@@ -373,14 +366,11 @@ fixture's functions.
   hand-rolled `IMailer`/`MailRequest` is a local copy to delete, not something to author. Note
   `DOTNET_FRAMEWORK_TO_LINUX_PLAYBOOK.md` §5 still says the library does not exist yet and tells you
   to define those types; `ADOPTING_SHARED_LIBRARIES.md` supersedes it.
-- **Three transports, and the precedence is silent.** `Mail:PickupDirectory` wins, then
-  `Mail:MailpitUrl`, then `Mail:ServerToken`. Development is committed with the pickup directory,
-  because that needs nothing installed and a fresh clone works. Mailpit is the nicer option for
-  testing activation and reset links — it keeps every message on its own page with working links,
-  over an HTTP Send API rather than SMTP — but switching to it means **removing** the pickup
-  directory line, not just adding `MailpitUrl`. CLAUDE.md's port matrix puts one Mailpit at
-  `http://localhost:8025` for everything run from source; a dev container gets its own on a port from
-  Forty Life's block.
+- **Mailpit everywhere but production, and no pickup directory at all.** `Pluperfect.Mail` offers
+  three transports and picks in this order: `Mail:PickupDirectory`, then `Mail:MailpitUrl`, then
+  `Mail:ServerToken`. Forty Life uses the middle one for development and the last for a box.
+  ⚠ Mail is **unproven until an endpoint sends one** — there is no registration or contact endpoint
+  yet, so nothing has reached Mailpit. First mail-sending endpoint proves it.
 - `From:` becomes `no-reply@forty.life`. Today it is `no-reply@mail.tm14.life`, a domain nobody owns,
   which can never authenticate. `App_Data/smtp-pwd.txt` is deleted, not migrated.
 - `App_Data/ActivationEmail.html` is a content template trapped in a gitignored secrets folder, so a
@@ -429,11 +419,6 @@ every check and deploys nothing.
 
 ## Open — needs Matt
 
-- ⚠ **Two unmerged paths from the pull, which only you can resolve.** `git pull` brought in three
-  merged Dependabot PRs and left `FortyLife.App/packages.config` and
-  `FortyLife.DataAccess/packages.config` as `UD` — deleted here, modified there. Their content has
-  been carried across to `Server/…` already, byte for byte, so nothing Dependabot did is lost; what
-  remains is telling git the old paths are gone.
 - ⚠ **Those Dependabot bumps are half-applied on `main`, and this predates the move.** Only
   `packages.config` was updated — the `.csproj` HintPaths were not. So `main` asks for
   `Newtonsoft.Json 13.0.1` while the csproj still points at `packages\Newtonsoft.Json.12.0.1\`, and

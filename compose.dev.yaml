@@ -58,9 +58,6 @@ services:
       ASPNETCORE_URLS: http://0.0.0.0:6211
       ConnectionStrings__FortyLife: server=fortylife-db-dev;database=fortylife;user=fortylife;password=${FORTYLIFE_DEV_DB_PASSWORD}
       Cors__AllowedOrigins__0: https://localhost:6210
-      # The pickup directory wins over Mailpit, and appsettings.Development.json sets one, so
-      # clearing it here is what hands mail to Mailpit.
-      Mail__PickupDirectory: ""
       Mail__MailpitUrl: http://fortylife-mailpit-dev:8025
       # The only address whose X-Forwarded-For the API believes: Caddy's, pinned below.
       ForwardedHeaders__KnownProxies__0: 172.31.255.210

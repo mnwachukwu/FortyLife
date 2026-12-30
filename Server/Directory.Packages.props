@@ -33,6 +33,18 @@
 
   <ItemGroup Label="ASP.NET Core (matches the shared framework)">
     <PackageVersion Include="Microsoft.Extensions.Hosting.Systemd" Version="$(AspNetCoreVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="$(AspNetCoreVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="$(AspNetCoreVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="$(AspNetCoreVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="$(AspNetCoreVersion)" />
+    <PackageVersion Include="System.Threading.RateLimiting" Version="$(AspNetCoreVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="$(AspNetCoreVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="$(AspNetCoreVersion)" />
+  </ItemGroup>
+
+  <ItemGroup Label="Outbound HTTP">
+    <!-- Retry honoring Retry-After, and a circuit breaker, instead of Thread.Sleep on the request thread. -->
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
   </ItemGroup>
 
   <ItemGroup Label="Entity Framework (pinned to the Pomelo-compatible line)">

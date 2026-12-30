@@ -27,7 +27,3 @@ Client/dist/
 
 # The dev launcher writes the dev database password here.
 .env.dev
-
-# Mail:PickupDirectory. Every message the API would have sent, as .eml - activation and
-# password-reset links included.
-mail-drop/

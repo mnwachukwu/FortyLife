@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Serialization;
 using FortyLife.Api.Configuration;
 using FortyLife.Api.Infrastructure;
+using FortyLife.Cards;
 using FortyLife.Data;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -64,6 +65,8 @@ builder.Services.AddDbContext<FortyLifeDbContext>((provider, options) =>
         options,
         provider.GetRequiredService<IOptions<DatabaseSettings>>().Value.FortyLife));
 
+builder.Services.AddScryfall(builder.Configuration);
+
 builder.Services.AddPluperfectMail(builder.Configuration);
 
 // The flags gate the captcha bypass and the development signing key on the environment, not on
@@ -73,6 +76,9 @@ builder.Services.AddPluperfectJwt(
     builder.Configuration,
     allowDevelopmentKey: builder.Environment.IsDevelopment(),
     secureOrigin: !builder.Environment.IsDevelopment());
+
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ScryfallExceptionHandler>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -85,6 +91,8 @@ var app = builder.Build();
 _ = app.Services.GetRequiredService<JwtIssuer>();
 
 await DatabaseStartup.PrepareAsync(app.Services);
+
+app.UseExceptionHandler();
 
 app.UseForwardedHeaders();
 
