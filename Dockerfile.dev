@@ -1,23 +1,15 @@
-# Forty Life for working on its code, in Docker. Nothing here is a release image: the SDK stays in
-# the container so a restart can rebuild, and the source arrives at run time rather than build time.
-#
-# ⚠ The source is NOT copied in here. It is mounted read-only under /source and copied into /src by
-# each service's command in compose.dev.yaml, so a restart runs the latest code without rebuilding
-# the image. Copying at build time would mean rebuilding to see a change.
-
+# Forty Life's dev image. The source is not copied in here: compose.dev.yaml mounts it read-only and
+# each service copies it in at start, so a restart runs the latest code without rebuilding.
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api
 
-# The .NET SDK image turns polling on, and polling measured 11-27% of a core at idle across this
-# fleet. Nothing here watches for changes: a restart is what picks them up.
+# The SDK image turns polling on, which costs 11-27% of a core at idle. Nothing here watches.
 ENV DOTNET_USE_POLLING_FILE_WATCHER=false \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_NOLOGO=1
 
-# /src holds the working copy, including the bin and obj the container builds into. Those are the
-# container's own and survive a restart, which is what keeps a rebuild incremental.
+# Holds the working copy, including the bin and obj the container builds into.
 WORKDIR /src
 
-# A health probe that needs no extra package: the SDK image has curl.
 HEALTHCHECK NONE
 
 EXPOSE 6211

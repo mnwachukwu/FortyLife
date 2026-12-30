@@ -1,14 +1,10 @@
-# The dev containers over HTTPS, as Forty Life is on the internet. Caddy makes each certificate from
-# its own authority, which the dev launcher asks this computer to trust.
-#
-# ⚠ Only the API is here. The client is not written yet; its https://localhost:6210 block arrives
-# with it, and the API already names that origin as the one it allows.
+# The dev containers over HTTPS. Caddy makes its own authority, which the launcher asks Windows to
+# trust. The client's localhost:6210 block arrives with the client.
 {
 	skip_install_trust
 	auto_https disable_redirects
 	# A browser sends no server name to an IP address, so this picks the certificate.
 	default_sni 127.0.0.1
-	# A plain http request on an https port, as Docker Desktop's port links send, is redirected.
 	servers {
 		listener_wrappers {
 			http_redirect
@@ -22,8 +18,7 @@ https://localhost:6211 {
 	reverse_proxy fortylife-api-dev:6211
 }
 
-# Docker Desktop's links name 127.0.0.1, where the API's allowed origin and the session cookie do not
-# apply.
+# Docker Desktop's links name 127.0.0.1, where the allowed origin and the session cookie do not apply.
 https://127.0.0.1:6211 {
 	tls internal
 	redir https://localhost:{http.request.port}{uri} 308

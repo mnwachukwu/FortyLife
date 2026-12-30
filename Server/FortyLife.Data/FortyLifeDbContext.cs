@@ -4,7 +4,7 @@ namespace FortyLife.Data;
 
 public sealed class FortyLifeDbContext(DbContextOptions<FortyLifeDbContext> options) : DbContext(options)
 {
-    /// <summary>Pinned rather than detected, so a bad connection string fails with a useful message.</summary>
+    /// <summary>Pinned rather than detected, so a bad connection string fails usefully.</summary>
     public static readonly MySqlServerVersion ServerVersion = new(new Version(8, 4, 0));
 
     /// <summary>Exactly the length of <c>RefreshTokens.Hash</c>: lower-case hex of a SHA-256.</summary>
@@ -34,8 +34,7 @@ public sealed class FortyLifeDbContext(DbContextOptions<FortyLifeDbContext> opti
         {
             user.HasKey(u => u.Id);
 
-            // Bounded and unique, because it is the login key. The old column was nvarchar(max)
-            // with no index, so every sign-in was a table scan.
+            // The login key, so it is bounded and indexed.
             user.Property(u => u.Email).HasMaxLength(254).IsRequired();
             user.HasIndex(u => u.Email).IsUnique();
 
@@ -75,8 +74,7 @@ public sealed class FortyLifeDbContext(DbContextOptions<FortyLifeDbContext> opti
                 .HasForeignKey(c => c.CollectionId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // The no-duplicate-line rule the old four-column primary key was enforcing, without a
-            // mutable key. MySQL treats NULLs as distinct here, so unmatched cards coexist.
+            // No duplicate line, without a mutable key. NULLs are distinct, so unmatched cards coexist.
             card.HasIndex(c => new { c.CollectionId, c.ScryfallId, c.Foil }).IsUnique();
         });
 
@@ -91,8 +89,6 @@ public sealed class FortyLifeDbContext(DbContextOptions<FortyLifeDbContext> opti
             token.Property(t => t.RevokedReason).HasMaxLength(200);
             token.Property(t => t.ReplacedByHash).HasMaxLength(TokenHashLength).IsFixedLength();
 
-            // Redemption looks a token up by hash, so this index is on the hot path as well as
-            // being the guarantee that one token has one row.
             token.HasIndex(t => t.TokenHash).IsUnique();
 
             // RevokeAllAsync, and the sweep.

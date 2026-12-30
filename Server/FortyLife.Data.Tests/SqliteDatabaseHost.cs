@@ -4,29 +4,16 @@ using Microsoft.EntityFrameworkCore;
 namespace FortyLife.Data.Tests;
 
 /// <summary>
-/// Stands a SQLite database in for MySQL, whatever connection string the application is told to use.
+/// Stands SQLite in for MySQL, whatever connection string the application is given. The schema comes
+/// from <c>EnsureCreated</c>, so these tests check the model and not the migration SQL.
 /// </summary>
-/// <remarks>
-/// <para>This is the whole of the test database story: the application registers
-/// <see cref="MySqlDatabaseHost"/> and a test replaces that one registration with this. Nothing in
-/// the application knows which database it is talking to, so a test needs no database server, no
-/// user, no password, and no environment variable, and a fresh clone runs them.</para>
-///
-/// <para>⚠ The schema comes from <c>EnsureCreated</c>, which builds it from the model rather than by
-/// running the migrations. So these tests check the model; they do not check that the migration SQL
-/// produces the same shape. A migration is verified by applying it to a real MySQL, which is a
-/// deployment step rather than a test.</para>
-///
-/// <para>The connection is held open for the lifetime of the host because a SQLite in-memory
-/// database exists only while something is connected to it: close the last connection and the schema
-/// and every row go with it.</para>
-/// </remarks>
 public sealed class SqliteDatabaseHost : IDatabaseHost, IAsyncDisposable
 {
     private readonly SqliteConnection _connection;
 
     public SqliteDatabaseHost()
     {
+        // An in-memory database exists only while something is connected to it.
         _connection = new SqliteConnection("DataSource=:memory:");
         _connection.Open();
     }
@@ -44,7 +31,6 @@ public sealed class SqliteDatabaseHost : IDatabaseHost, IAsyncDisposable
         await db.Database.EnsureCreatedAsync(ct);
     }
 
-    /// <summary>A context over this host's database.</summary>
     public FortyLifeDbContext NewContext()
     {
         var options = new DbContextOptionsBuilder<FortyLifeDbContext>();

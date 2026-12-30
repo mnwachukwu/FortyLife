@@ -1,14 +1,7 @@
-# Forty Life for working on its code, in Docker: the API on the .NET SDK image, MySQL, Mailpit, and
-# Caddy serving the API over HTTPS at the port development uses. Each container copies in the code as
-# saved every time it starts, so restarting it runs the latest code. "Forty Life Dev.cmd" builds and
-# starts it; run that again after changing a package file, a project file, or this file - a restart
-# keeps a container as it was made, so it rebuilds neither.
-#
-# These containers share nothing with compose.yaml's. By hand, every command takes
-# --env-file .env.dev, where the launcher keeps the database's password.
-#
-# ⚠ There is no web service yet. The client is not written, so Caddy fronts only the API; the 6210
-# block and the fortylife-web-dev service arrive with it.
+# Forty Life for working on its code. Each container copies in the code as saved every time it
+# starts, so a restart runs the latest code. "Forty Life Dev.cmd" builds and starts it; run it again
+# after changing a package file, a project file, or this file. Every command by hand takes
+# --env-file .env.dev. No web service yet - the client is not written.
 name: fortylife-dev
 
 services:
@@ -22,7 +15,7 @@ services:
       MYSQL_PASSWORD: ${FORTYLIFE_DEV_DB_PASSWORD:?The dev launcher sets FORTYLIFE_DEV_DB_PASSWORD in .env.dev; run it first}
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     ports:
-      # For MySQL Workbench or the mysql client: user fortylife, with the password in .env.dev.
+      # For MySQL Workbench: user fortylife, password in .env.dev.
       - "127.0.0.1:6213:3306"
     volumes:
       - database:/var/lib/mysql
@@ -32,14 +25,14 @@ services:
       start_interval: 2s
       timeout: 5s
       retries: 3
-      # MySQL's first start makes its database files, which can take several minutes.
+      # MySQL's first start makes its database files.
       start_period: 10m
 
   fortylife-mailpit-dev:
     image: axllent/mailpit:latest
     container_name: fortylife-mailpit-dev
     ports:
-      # Every message the API sends, readable on its own page with links that work.
+      # Every message the API sends, readable with working links.
       - "127.0.0.1:6212:8025"
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
@@ -65,12 +58,11 @@ services:
       ASPNETCORE_URLS: http://0.0.0.0:6211
       ConnectionStrings__FortyLife: server=fortylife-db-dev;database=fortylife;user=fortylife;password=${FORTYLIFE_DEV_DB_PASSWORD}
       Cors__AllowedOrigins__0: https://localhost:6210
-      # ⚠ The pickup directory wins over Mailpit, and appsettings.Development.json sets one. Clearing
-      # it here is what lets Mailpit take over; adding MailpitUrl alone would change nothing.
+      # The pickup directory wins over Mailpit, and appsettings.Development.json sets one, so
+      # clearing it here is what hands mail to Mailpit.
       Mail__PickupDirectory: ""
       Mail__MailpitUrl: http://fortylife-mailpit-dev:8025
-      # ⚠ The only address whose X-Forwarded-For the API believes: Caddy's, pinned below. Empty would
-      # mean believing anything on this network, which is right over a Unix socket and wrong here.
+      # The only address whose X-Forwarded-For the API believes: Caddy's, pinned below.
       ForwardedHeaders__KnownProxies__0: 172.31.255.210
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:6211/health"]
@@ -78,14 +70,10 @@ services:
       start_interval: 2s
       timeout: 5s
       retries: 3
-      # A cold container restores and builds the whole solution before it answers.
+      # A cold container restores and builds before it answers.
       start_period: 10m
-    # Overlays the code as saved onto the working copy, then runs it. bin and obj are left alone, so
-    # they stay the container's own and the rebuild is incremental.
-    #
-    # ⚠ The siblings are copied too, and the shape matters: the project references reach them with
-    # three .., so FortyLife has to sit one level down from them here exactly as it does on disk and
-    # in CI.
+    # Overlays the saved code onto the working copy, leaving bin and obj so the rebuild is
+    # incremental. FortyLife sits one level below the siblings, as the three .. in its references need.
     command:
       - sh
       - -c
@@ -114,8 +102,7 @@ services:
       - ./Caddyfile.dev:/etc/caddy/Caddyfile:ro
       - caddy:/data
     healthcheck:
-      # Healthy once Caddy has made the authority its certificates come from, which the launcher asks
-      # this computer to trust.
+      # Healthy once Caddy has made the authority the launcher asks Windows to trust.
       test: ["CMD", "test", "-f", "/data/caddy/pki/authorities/local/root.crt"]
       interval: 30s
       start_interval: 2s
@@ -130,8 +117,7 @@ networks:
   default:
     ipam:
       config:
-        # Containers other than Caddy take addresses from ip_range, so none can be given Caddy's -
-        # which is the address the API believes X-Forwarded-For from.
+        # ip_range starts above Caddy's pinned address, so nothing else can be given it.
         - subnet: 172.31.255.208/28
           ip_range: 172.31.255.216/29
 

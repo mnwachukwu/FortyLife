@@ -3,7 +3,6 @@ using Shouldly;
 
 namespace FortyLife.Data.Tests;
 
-/// <summary>The constraints the schema is relied on to enforce, exercised on SQLite.</summary>
 public sealed class SchemaTests
 {
     private SqliteDatabaseHost _host = null!;
@@ -50,8 +49,7 @@ public sealed class SchemaTests
         {
             var user = await db.Users.AsNoTracking().SingleAsync(ct);
 
-            // The offset is converted away deliberately, because MySQL has no type that keeps one.
-            // What must survive is the instant, and the fact that it is UTC.
+            // The instant and the kind survive; the offset does not.
             user.CreatedUtc.ShouldBe(when);
             user.CreatedUtc.Offset.ShouldBe(TimeSpan.Zero);
         }
@@ -114,9 +112,7 @@ public sealed class SchemaTests
         var ct = TestContext.CurrentContext.CancellationToken;
         var collectionId = await NewCollectionAsync("unmatched@forty.life", ct);
 
-        // A card whose name could not be resolved is loaded with a null ScryfallId and flagged for
-        // the owner to fix, rather than dropped. NULLs are distinct in a unique index, so two of
-        // them coexist.
+        // Unresolved cards are kept with a null ScryfallId, and NULLs are distinct in the index.
         await using var db = _host.NewContext();
         db.CollectionCards.Add(Card(collectionId, "Sol Rong", scryfallId: null, foil: false));
         db.CollectionCards.Add(Card(collectionId, "Blak Lotus", scryfallId: null, foil: false));

@@ -2,27 +2,21 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace FortyLife.Data;
 
-/// <summary>An account.</summary>
 public sealed class User
 {
     public int Id { get; set; }
 
-    /// <summary>Stored lower-cased. The login key, so it is bounded and unique.</summary>
+    /// <summary>Stored lower-cased.</summary>
     public required string Email { get; set; }
 
-    /// <summary>Argon2id, with the salt embedded in the value.</summary>
+    /// <summary>Argon2id, salt embedded.</summary>
     public required string PasswordHash { get; set; }
 
     public required string DisplayName { get; set; }
 
     public string? AboutMe { get; set; }
 
-    /// <summary>When the address was confirmed, or null while it has not been.</summary>
-    /// <remarks>
-    /// Replaces the old <c>ActivationKey</c>, which meant "not activated" when it held a value and
-    /// "activated" when it held an empty string - a distinction three call sites got wrong.
-    /// Activation links are Data Protection payloads and keep no row.
-    /// </remarks>
+    /// <summary>Null until the address is confirmed.</summary>
     public DateTimeOffset? EmailConfirmedUtc { get; set; }
 
     public bool IsProfilePrivate { get; set; }
@@ -33,19 +27,16 @@ public sealed class User
 
     public int FailedLoginCount { get; set; }
 
-    /// <summary>Bumped on a password change, which invalidates every outstanding session.</summary>
+    /// <summary>Bumped on a password change, which invalidates outstanding sessions.</summary>
     public required string SecurityStamp { get; set; }
 
     public ICollection<Collection> Collections { get; } = [];
 }
 
-/// <summary>A named list of cards a user owns.</summary>
 [SuppressMessage(
     "Naming",
     "CA1711:Identifiers should not have incorrect suffix",
-    Justification = "Collection is the product's own noun for this - a card collection, as distinct " +
-        "from a deck - and it is the word the site shows its users. It is not a suffix claiming to " +
-        "be a collection type.")]
+    Justification = "The product's own noun for a card collection, as distinct from a deck.")]
 public sealed class Collection
 {
     public int CollectionId { get; set; }
@@ -56,7 +47,7 @@ public sealed class Collection
 
     public required string Name { get; set; }
 
-    /// <summary>Markdown source, stored exactly as written and rendered by the client.</summary>
+    /// <summary>Markdown source. Rendered by the client, never stored as HTML.</summary>
     public string? Description { get; set; }
 
     public bool IsPrivate { get; set; }
@@ -70,13 +61,6 @@ public sealed class Collection
     public ICollection<CollectionCard> Cards { get; } = [];
 }
 
-/// <summary>One line of a collection.</summary>
-/// <remarks>
-/// The surrogate key is the point. The old table keyed on
-/// <c>(CollectionId, Name, SetCode, Foil)</c> - a mutable card name - which is why saving had to
-/// delete every row and re-insert, across two nested contexts with no transaction. A unique index
-/// keeps the no-duplicate-line rule without making the key mutable, so a save is a diff.
-/// </remarks>
 public sealed class CollectionCard
 {
     public long Id { get; set; }
@@ -85,10 +69,10 @@ public sealed class CollectionCard
 
     public Collection? Collection { get; set; }
 
-    /// <summary>The printing's identity. Null when the name could not be matched to one.</summary>
+    /// <summary>The printing. Null when the name matched none.</summary>
     public string? ScryfallId { get; set; }
 
-    /// <summary>Denormalized for display and for the text export, refreshed on write.</summary>
+    /// <summary>Denormalized for display and export; refreshed on write.</summary>
     public required string Name { get; set; }
 
     public string? SetCode { get; set; }
@@ -104,22 +88,18 @@ public sealed class CollectionCard
     public DateTimeOffset AddedUtc { get; set; }
 }
 
-/// <summary>A refresh token, as <c>Pluperfect.Jwt</c>'s store records it.</summary>
-/// <remarks>
-/// ⚠ Only the hash is here. The raw token exists in the response to the client and nowhere else.
-/// <para><see cref="SubjectId"/> is a string because the library's contract is a string; it holds
-/// <see cref="User.Id"/> written out. <see cref="SubjectName"/> is carried so a refresh can rebuild
-/// claims without a second lookup.</para>
-/// </remarks>
+/// <summary>A refresh token as <c>Pluperfect.Jwt</c>'s store records it. Only the hash is kept.</summary>
 public sealed class RefreshTokenRecord
 {
     public long Id { get; set; }
 
+    /// <summary>A string because the library's contract is; holds <see cref="User.Id"/>.</summary>
     public required string SubjectId { get; set; }
 
+    /// <summary>Carried so a refresh rebuilds claims without a second lookup.</summary>
     public required string SubjectName { get; set; }
 
-    /// <summary>Lower-case hex, exactly 64 characters, from <c>RefreshTokens.Hash</c>.</summary>
+    /// <summary>Lower-case hex, 64 characters, from <c>RefreshTokens.Hash</c>.</summary>
     public required string TokenHash { get; set; }
 
     public DateTimeOffset IssuedUtc { get; set; }
@@ -134,12 +114,6 @@ public sealed class RefreshTokenRecord
 
     public string? RevokedReason { get; set; }
 
-    /// <summary>
-    /// The token that replaced this one.
-    /// </summary>
-    /// <remarks>
-    /// A revoked row with a successor was consumed legitimately; one without was killed. That
-    /// distinction is the audit trail.
-    /// </remarks>
+    /// <summary>Set on rotation. Revoked with a successor was consumed; without one, killed.</summary>
     public string? ReplacedByHash { get; set; }
 }

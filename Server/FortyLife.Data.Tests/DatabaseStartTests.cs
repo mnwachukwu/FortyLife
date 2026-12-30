@@ -2,14 +2,7 @@ using Shouldly;
 
 namespace FortyLife.Data.Tests;
 
-/// <summary>
-/// The wait that stops the API dying when Docker starts it before its database.
-/// </summary>
-/// <remarks>
-/// Faked rather than run against a real server: what is being checked is the decision to wait or
-/// not, which a thrown exception expresses exactly. A real MySQL would make these tests slow and
-/// would not check anything more.
-/// </remarks>
+/// <summary>Faked, because what is checked is the decision to wait or not.</summary>
 public sealed class DatabaseStartTests
 {
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(1);
@@ -36,8 +29,7 @@ public sealed class DatabaseStartTests
         attempts.ShouldBe(3);
         waited.ShouldNotBeNull();
 
-        // Logged once when the wait starts, not once per attempt: a log read after a restart should
-        // show a pause, not a wall of failures.
+        // Once when the wait starts, not once per attempt.
         waits.ShouldBe(1);
     }
 
@@ -75,8 +67,7 @@ public sealed class DatabaseStartTests
 
         await act.ShouldThrowAsync<DatabaseException>();
 
-        // A wrong password is not a timing problem. Retrying it for five minutes would turn a clear
-        // failure into a slow one.
+        // A wrong password is not a timing problem.
         attempts.ShouldBe(1);
     }
 

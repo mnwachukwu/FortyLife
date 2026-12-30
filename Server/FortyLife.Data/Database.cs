@@ -4,7 +4,6 @@ using MySqlConnector;
 
 namespace FortyLife.Data;
 
-/// <summary>The database could not be reached, or refused.</summary>
 public sealed class DatabaseException : Exception
 {
     public DatabaseException()
@@ -25,18 +24,6 @@ public sealed class DatabaseException : Exception
     public bool NotAnswering { get; init; }
 }
 
-/// <summary>
-/// Waits for the database at startup.
-/// </summary>
-/// <remarks>
-/// <para>⚠ <c>depends_on</c> orders <c>docker compose up</c> and nothing else. Docker Desktop's
-/// start, stop and restart buttons, <c>docker restart</c>, and Docker bringing containers back
-/// after a reboot each start a container on its own, in any order - and a database stopped
-/// uncleanly can take minutes to recover. So the API waits rather than dying.</para>
-///
-/// <para>Only a server that is not answering is waited on. A refusal that waiting cannot fix, such
-/// as a wrong password, still fails at once.</para>
-/// </remarks>
 public static class DatabaseStart
 {
     public static readonly TimeSpan Limit = TimeSpan.FromMinutes(5);
@@ -44,10 +31,10 @@ public static class DatabaseStart
     public static readonly TimeSpan Pause = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Runs <paramref name="prepare"/> until it succeeds, trying again while the server is not
-    /// answering, for up to <paramref name="limit"/>.
+    /// Runs <paramref name="prepare"/> until it succeeds, retrying only while the server is not
+    /// answering.
     /// </summary>
-    /// <returns>How long it waited, or null when the server answered at once.</returns>
+    /// <returns>How long it waited, or null if the server answered at once.</returns>
     public static async Task<TimeSpan?> WaitAsync(
         Func<CancellationToken, Task> prepare,
         TimeSpan limit,
@@ -70,8 +57,6 @@ public static class DatabaseStart
             }
             catch (DatabaseException ex) when (ex.NotAnswering && Stopwatch.GetElapsedTime(started) < limit)
             {
-                // Logged once when the wait starts, not once per attempt, so a log read after a
-                // restart shows a pause rather than a wall of failures.
                 if (!waited)
                 {
                     waiting(ex);
@@ -98,17 +83,15 @@ public static class DatabaseStart
     }
 }
 
-/// <summary>Where the application keeps its records. Tests stand a SQLite file in for MySQL.</summary>
+/// <summary>Where the records live. Tests stand a SQLite file in for MySQL.</summary>
 public interface IDatabaseHost
 {
     void Configure(DbContextOptionsBuilder options, string connectionString);
 
-    /// <summary>Opens the database, making it when it is missing, and applies every migration.</summary>
     /// <exception cref="DatabaseException">The server could not be reached, or refused.</exception>
     Task PrepareAsync(string connectionString, CancellationToken ct);
 }
 
-/// <summary>MySQL, which is what the application itself always uses.</summary>
 public sealed class MySqlDatabaseHost : IDatabaseHost
 {
     private const uint ConnectSeconds = 10;
@@ -143,10 +126,7 @@ public sealed class MySqlDatabaseHost : IDatabaseHost
         }
         catch (MySqlException ex)
         {
-            throw new DatabaseException(ex.Message, ex)
-            {
-                NotAnswering = DatabaseStart.NotAnswering(ex),
-            };
+            throw new DatabaseException(ex.Message, ex) { NotAnswering = DatabaseStart.NotAnswering(ex) };
         }
 
         try
@@ -163,9 +143,7 @@ public sealed class MySqlDatabaseHost : IDatabaseHost
         }
         catch (Exception ex) when (Cause(ex) is { } cause)
         {
-            throw new DatabaseException(
-                $"MySQL refused to bring the database up to date: {cause.Message}",
-                ex)
+            throw new DatabaseException($"MySQL refused to bring the database up to date: {cause.Message}", ex)
             {
                 NotAnswering = DatabaseStart.NotAnswering(ex),
             };

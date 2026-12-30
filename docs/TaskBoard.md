@@ -204,22 +204,48 @@ configuration is in place and the trusted proxy is correct, but nothing echoes t
 it becomes observable only when rate limiting or the view counter exists. Check it then rather than
 assuming it; getting it wrong puts every visitor in one bucket and is silent.
 
-### Application layer
+### Application layer — what is left
 
-Pure, no I/O, test-heavy. The one place the old code ports across nearly unchanged.
+`FortyLife.Application` holds the card-list DSL, the commander rules, and deck statistics, all pure,
+with 35 tests. What remains is the mana-symbol tokenizer, which is the client's job and lives there.
 
-- The card-list DSL must survive byte for byte: `0x CardName (SETCODE) *F* *CMDR*`, one line per
-  card, count defaulting to 1, set to the latest printing, double-faced cards as
-  `Front Name // Back Name` with the spaces significant. It is documented to users in `Help.cshtml`.
-- ⚠ **Fix the newline split first.** `ParseCardList` splits on `Environment.NewLine` (`\r\n`), and a
-  browser posting JSON sends `\n`, so the whole list parses as one line. `ReplaceLineEndings` then
-  split.
-- Two more parsing bugs: `line.Replace(count)` strips every occurrence of the count token rather than
-  the leading one, and the commander check reads
-  `!Contains("Legendary") && !Contains("Creature")` where it needs `||`.
-- Deck statistics — colors, card types, average CMC, the curve — as pure functions. ⚠ The client
-  recomputes these live, so one shared JSON fixture is checked into both sides with a test each
-  asserting the same numbers. Two implementations of the same arithmetic drift silently otherwise.
+#### Decisions taken while porting, which are product choices
+
+- **Lands are excluded from the average mana value.** 36 lands at zero drags a Commander deck's
+  average to about a third of the truth and makes two decks with different spells look alike. The old
+  `AverageCmc` field was never populated, so there is no prior behavior this contradicts.
+- **At most two commanders**, where the old rule only said "more than one needs Partner". Two is the
+  rule the game has.
+- **Pairing counts Partner, Friends forever, Choose a Background, and Doctor's companion**, where the
+  old code knew only Partner — those others are how two commanders work in Magic now.
+
+#### Bugs found, and what they were
+
+- ⚠ **A plain legendary creature could not command.** Precedence made the condition
+  `(¬Legendary ∧ ¬Creature) ∨ ¬canBeYourCommander`, so a commander also had to say "can be your
+  commander" in its rules text. Correct is `(Legendary ∧ Creature) ∨ canBeYourCommander`.
+- ⚠ **A single illegal commander was never checked**, because the whole block only ran when there was
+  more than one.
+- ⚠ **A list posted from a browser parsed as one line**, because the split was on
+  `Environment.NewLine`.
+- **The count token was removed by text, not by position**, so every occurrence of it went.
+- `GetCardList` wrote `Environment.NewLine`, so a list round-tripped differently per host.
+- The partner check tested `Contains("Partner") && !Contains("Partner with")`, where the second
+  clause can never change the answer.
+
+🔴 **Dropped and needs a ruling: the Kenrith exception.** The old code let any number of commanders
+through when every one of them had "Kenrith" in its name
+(`if (!commanders.All(i => i.Name.Contains("Kenrith")))`). Kenrith, the Returned King has no pairing
+ability, so this is not a Magic rule — it looks like a playgroup rule or a leftover test. It is not
+in the new code. **If it was deliberate, say so and it comes back.**
+
+⚠ **The deck builder recomputes these statistics in the browser**, so when it lands, one shared JSON
+fixture goes into both `FortyLife.Application.Tests` and the client's suite, with a test each
+asserting the same numbers. Two implementations of the same arithmetic drift silently otherwise.
+
+The DSL is a published contract and must keep accepting what it accepts: `0x CardName (SETCODE) *F*
+*CMDR*`, one card a line, count defaulting to 1, set to the latest printing, and double-faced cards
+as `Front Name // Back Name`. It is documented to users in `Help.cshtml`.
 
 ### Card data
 
