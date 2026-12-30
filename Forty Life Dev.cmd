@@ -27,8 +27,10 @@ start "" %ADDRESS%
 echo.
 echo The API is at https://localhost:6211, its mail at http://localhost:6212, and its MySQL answers on
 echo 127.0.0.1:6213 for MySQL Workbench, as fortylife, with the password in .env.dev. To see saved
-echo changes, restart a container, in Docker Desktop or with docker restart. After changing a package
-echo file, a project file or compose.dev.yaml, run this again - a restart rebuilds neither.
+echo changes, restart a container, in Docker Desktop or with docker restart - that re-copies the
+echo source and restores, so it covers a package or project file too. Run this again only after
+echo changing compose.dev.yaml: the image holds no source or packages, so --build alone changes
+echo nothing and leaves the container running.
 echo Docker Desktop shows them under fortylife-dev, and can stop them.
 pause
 exit /b 0

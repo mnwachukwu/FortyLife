@@ -66,6 +66,8 @@ builder.Services.AddDbContext<FortyLifeDbContext>((provider, options) =>
         provider.GetRequiredService<IOptions<DatabaseSettings>>().Value.FortyLife));
 
 builder.Services.AddScryfall(builder.Configuration);
+builder.Services.AddScoped<ICardStore, DbCardStore>();
+builder.Services.AddCardCache(builder.Configuration);
 
 builder.Services.AddPluperfectMail(builder.Configuration);
 

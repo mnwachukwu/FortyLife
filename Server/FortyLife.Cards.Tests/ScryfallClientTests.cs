@@ -33,7 +33,7 @@ public sealed class ScryfallClientTests
     {
         var fake = new FakeScryfall().ReturnsOk(IslandJson);
 
-        var card = await fake.Client().GetCardAsync("Island", "lea", Ct);
+        var card = await fake.Client().GetByNameAsync("Island", "lea", Ct);
 
         card.SetName.ShouldBe("Limited Edition Alpha");
         card.CollectorNumber.ShouldBe("294");
@@ -49,7 +49,7 @@ public sealed class ScryfallClientTests
     {
         var fake = new FakeScryfall().ReturnsOk(IslandJson);
 
-        await fake.Client().GetCardAsync("Island", "lea", Ct);
+        await fake.Client().GetByNameAsync("Island", "lea", Ct);
 
         var request = fake.Requests.ShouldHaveSingleItem();
         request.Headers.UserAgent.ToString().ShouldContain("FortyLife");
@@ -63,7 +63,7 @@ public sealed class ScryfallClientTests
         // ScryfallRegistrationTests is what proves it is set.
         var fake = new FakeScryfall().ReturnsOk(IslandJson);
 
-        await fake.BareClient().GetCardAsync("Island", "lea", Ct);
+        await fake.BareClient().GetByNameAsync("Island", "lea", Ct);
 
         fake.Requests.ShouldHaveSingleItem().Headers.UserAgent.ShouldBeEmpty();
     }
@@ -84,7 +84,7 @@ public sealed class ScryfallClientTests
             """);
 
         var ex = await Should.ThrowAsync<ScryfallException>(
-            () => fake.Client().GetCardAsync("Island", null, Ct));
+            () => fake.Client().GetByNameAsync("Island", null, Ct));
 
         ex.Status.ShouldBe(HttpStatusCode.BadRequest);
         ex.Message.ShouldContain("must contain a User-Agent and Accept header");
@@ -97,7 +97,7 @@ public sealed class ScryfallClientTests
         var fake = new FakeScryfall().Returns(HttpStatusCode.BadGateway, "<html>nginx</html>");
 
         var ex = await Should.ThrowAsync<ScryfallException>(
-            () => fake.Client().GetCardAsync("Island", null, Ct));
+            () => fake.Client().GetByNameAsync("Island", null, Ct));
 
         ex.Status.ShouldBe(HttpStatusCode.BadGateway);
     }
@@ -110,7 +110,7 @@ public sealed class ScryfallClientTests
             """{ "status": 404, "code": "not_found", "details": "No card found." }""");
 
         var ex = await Should.ThrowAsync<ScryfallException>(
-            () => fake.Client().GetCardAsync("Blak Lotus", null, Ct));
+            () => fake.Client().GetByNameAsync("Blak Lotus", null, Ct));
 
         ex.NotFound.ShouldBeTrue();
     }
@@ -137,7 +137,7 @@ public sealed class ScryfallClientTests
     {
         var fake = new FakeScryfall().ReturnsOk(IslandJson);
 
-        await fake.Client().GetCardAsync(name, null, Ct);
+        await fake.Client().GetByNameAsync(name, null, Ct);
 
         var uri = fake.Requests.ShouldHaveSingleItem().RequestUri!;
         uri.Query.ShouldNotContain(" ");
@@ -198,7 +198,7 @@ public sealed class ScryfallClientTests
             }
             """);
 
-        var card = await fake.Client().GetCardAsync("Fire // Ice", "apc", Ct);
+        var card = await fake.Client().GetByNameAsync("Fire // Ice", "apc", Ct);
 
         card.IsDoubleFaced.ShouldBeTrue();
         card.Faces.Select(f => f.Name).ShouldBe(["Fire", "Ice"]);
@@ -213,7 +213,7 @@ public sealed class ScryfallClientTests
               "rarity": "common", "type_line": "Land", "cmc": 0.0 }
             """);
 
-        var card = await fake.Client().GetCardAsync("Nothing", null, Ct);
+        var card = await fake.Client().GetByNameAsync("Nothing", null, Ct);
 
         card.ManaCost.ShouldBe("");
         card.OracleText.ShouldBe("");

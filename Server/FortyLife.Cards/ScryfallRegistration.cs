@@ -1,7 +1,9 @@
 using System.Net.Http.Headers;
 using System.Threading.RateLimiting;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace FortyLife.Cards;
@@ -84,6 +86,45 @@ public static class ScryfallRegistration
             .AddHttpClient<ScryfallClient>()
             .AddHttpMessageHandler<RateLimitingHandler>();
 
+        services.AddScoped<ScryfallCardSource>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddScoped<ICardSource>(provider => provider.GetRequiredService<ScryfallCardSource>());
+
         return services;
     }
+
+    /// <summary>
+    /// Puts memory and <see cref="ICardStore"/> in front of Scryfall. Register the store separately;
+    /// without one, <see cref="NullCardStore"/> leaves only the memory layer.
+    /// </summary>
+    public static IServiceCollection AddCardCache(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.AddOptions<CardCacheOptions>()
+            .Bind(configuration.GetSection(CardCacheOptions.Section))
+            .ValidateOnStart();
+
+        // Its own cache, not the application's: a size limit throws for any entry that omits a size,
+        // so it must not be imposed on other callers.
+        services.AddKeyedSingleton<IMemoryCache>(CardCacheKey, (provider, _) =>
+            new MemoryCache(new MemoryCacheOptions
+            {
+                SizeLimit = provider.GetRequiredService<IOptions<CardCacheOptions>>().Value.MemoryCardLimit,
+            }));
+
+        services.TryAddScoped<ICardStore, NullCardStore>();
+
+        services.AddScoped<ICardSource>(provider => new CachingCardSource(
+            provider.GetRequiredService<ScryfallCardSource>(),
+            provider.GetRequiredService<ICardStore>(),
+            provider.GetRequiredKeyedService<IMemoryCache>(CardCacheKey),
+            provider.GetRequiredService<IOptions<CardCacheOptions>>(),
+            provider.GetRequiredService<TimeProvider>()));
+
+        return services;
+    }
+
+    public const string CardCacheKey = "fortylife.cards";
 }

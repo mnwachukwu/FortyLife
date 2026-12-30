@@ -6,25 +6,25 @@ namespace FortyLife.Api.Controllers;
 
 [ApiController]
 [Route("cards")]
-public sealed class CardsController(ScryfallClient scryfall) : ControllerBase
+public sealed class CardsController(ICardSource cards) : ControllerBase
 {
     [HttpGet("named")]
     public async Task<ActionResult<Card>> Named(
         [FromQuery][Required] string name,
         [FromQuery] string? set,
         CancellationToken ct) =>
-        await scryfall.GetCardAsync(name, set, ct);
+        await cards.GetByNameAsync(name, set, ct);
 
     [HttpGet("{id}")]
     public async Task<ActionResult<Card>> ById(string id, CancellationToken ct) =>
-        await scryfall.GetCardAsync(id, ct);
+        await cards.GetByIdAsync(id, ct);
 
     [HttpGet("search")]
     public async Task<ActionResult<CardPage>> Search(
         [FromQuery][Required] string q,
         [FromQuery][Range(1, 1000)] int page,
         CancellationToken ct) =>
-        await scryfall.SearchAsync(q, page < 1 ? 1 : page, ct);
+        await cards.SearchAsync(q, page < 1 ? 1 : page, ct);
 
     /// <summary>Looks many printings up at once, batched to Scryfall's limit.</summary>
     [HttpPost("collection")]
@@ -49,15 +49,7 @@ public sealed class CardsController(ScryfallClient scryfall) : ControllerBase
             });
         }
 
-        var found = new List<Card>(request.Identifiers.Count);
-        var missing = new List<CardIdentifier>();
-
-        foreach (var batch in request.Identifiers.Chunk(ScryfallClient.MaxIdentifiersPerRequest))
-        {
-            var (cards, notFound) = await scryfall.GetManyAsync(batch, ct);
-            found.AddRange(cards);
-            missing.AddRange(notFound);
-        }
+        var (found, missing) = await cards.GetManyAsync(request.Identifiers, ct);
 
         return new CardCollectionResponse(found, missing);
     }

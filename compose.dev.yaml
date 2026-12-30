@@ -69,14 +69,18 @@ services:
       retries: 3
       # A cold container restores and builds before it answers.
       start_period: 10m
-    # Overlays the saved code onto the working copy, leaving bin and obj so the rebuild is
-    # incremental. FortyLife sits one level below the siblings, as the three .. in its references need.
+    # Mirrors the saved code onto the working copy, leaving bin and obj so the rebuild is
+    # incremental: --delete removes a file deleted from the source, and an --exclude protects the
+    # same path in the destination. FortyLife sits one level below the siblings, as the three .. in
+    # its references need.
     command:
       - sh
       - -c
       - >-
-        tar -C /source -cf - --exclude=bin --exclude=obj
-        FortyLife/Server Pluperfect.Mail Pluperfect.hCaptcha Pluperfect.Jwt | tar -C /src -xf -
+        for p in FortyLife/Server Pluperfect.Mail Pluperfect.hCaptcha Pluperfect.Jwt; do
+        mkdir -p "/src/$$p";
+        rsync -a --delete --exclude=bin/ --exclude=obj/ "/source/$$p/" "/src/$$p/" || exit 1;
+        done
         && exec dotnet run --project /src/FortyLife/Server/FortyLife.Api --no-launch-profile
     volumes:
       # Read only, and read only at start, by the command above.

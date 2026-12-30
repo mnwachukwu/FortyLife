@@ -57,6 +57,18 @@ Settled. Each is recorded beside the work it constrains; these are the ones that
   layout but no card data, so the card tables, mana symbols, color pie, and price panels are exactly
   what it cannot show.
 
+- 🔴 **Never call `IsFixedLength()` on a new column.** Pomelo 9.0.0 on EF Core 9.0.23 throws a
+  `NullReferenceException` out of `RelationalTypeMappingSource.FindCollectionMapping` while building
+  the relational model, which kills the API at startup inside `MigrateAsync` → `HasPendingModelChanges`
+  with no indication of which property is at fault. `CardLookup.ScryfallId` and `CachedCard.ScryfallId`
+  are `varchar(36)` for this reason. ⚠ `RefreshTokens.TokenHash` and `ReplacedByHash` still carry
+  `IsFixedLength()` and work, so the trigger is narrower than "any fixed-length column" and was not
+  characterized further — a new column simply does not use it.
+  ⚠ **SQLite does not reproduce it**, so the test suite stays green while the app cannot start. Pomelo
+  9.0.0 is the only stable 9.x release and is built against EF Core 9.0.0; pinning EF Core to 9.0.0
+  did not help, so this is not simple version skew. Found 30 Dec 2026 by bisecting with probe
+  entities.
+
 ## ⚠ Do first, independent of every phase below
 
 **Rotate the database password.** A SQL Server connection string carrying `User ID=` and `Password=`
@@ -251,6 +263,14 @@ as `Front Name // Back Name`. It is documented to users in `Help.cshtml`.
 
 ### Card data
 
+⚠ **Scryfall chooses the default printing for a bare name, and nothing here may guess it.** A
+printing fetched for a named set is the answer for that name *and that set*, never for the name
+alone — Black Lotus answers as Vintage Masters, not Alpha. So `ICardStore` splits `SaveAsync` (the
+printings) from `SaveLookupAsync` (which printing answered which question), and only a lookup that
+was actually made set-less records a set-less row. This is the same mistake as the TCGPlayer
+resolver below, and the bulk import will face it again: a bulk file carries every printing and no
+opinion about which one a bare name means.
+
 **Live Scryfall for spoilers, bulk for everything else.** Matt, 30 Dec 2026: *"that's exactly how
 we'll keep up with spoilers. Anything else can rely on bulk data. Cards don't change once printed
 very often."* So the per-request client is the live path and is not a stopgap; bulk fills the cache
@@ -258,8 +278,13 @@ for stable sets a few times a month and is additive — the same rows, keyed by 
 one pass instead of on demand. Bulk also wants indexed columns so search runs locally, which is a
 later migration rather than a reshape.
 
-- Real caching — there is none today. `ScryfallCache` is unreachable dead code and every DB cache is
-  commented out, so every page view hits Scryfall live.
+- **A name Scryfall normalizes is not cached under the spelling asked for, in a batch only.**
+  `/cards/collection` returns the cards and the misses in separate lists, so a returned card cannot
+  be tied back to the identifier that asked for it except by name — and for "Ætherling", which
+  Scryfall answers as "Aetherling", that match fails. The card itself is cached under its own name,
+  so only the odd spelling refetches. The single-card path records the asked spelling correctly.
+  Fixing it means relying on the response preserving the order of the identifiers submitted, which is
+  not something to assume without checking.
 - ⚠ **Rebuild TCGPlayer product-id resolution; do not port it.** The `SetName` filter is commented
   out, so it takes the numerically lowest of the first five name matches and caches it keyed by
   (name, set) — every printing of a card reports the same wrong price. `Card.TcgPlayerId` already
@@ -366,9 +391,9 @@ fixture's functions.
   hand-rolled `IMailer`/`MailRequest` is a local copy to delete, not something to author. Note
   `DOTNET_FRAMEWORK_TO_LINUX_PLAYBOOK.md` §5 still says the library does not exist yet and tells you
   to define those types; `ADOPTING_SHARED_LIBRARIES.md` supersedes it.
-- **Mailpit everywhere but production, and no pickup directory at all.** `Pluperfect.Mail` offers
-  three transports and picks in this order: `Mail:PickupDirectory`, then `Mail:MailpitUrl`, then
-  `Mail:ServerToken`. Forty Life uses the middle one for development and the last for a box.
+- **Mailpit everywhere but production.** `Pluperfect.Mail` offers two transports and picks in this
+  order: `Mail:MailpitUrl`, then `Mail:ServerToken`. Forty Life uses the first for development and
+  the second for a box.
   ⚠ Mail is **unproven until an endpoint sends one** — there is no registration or contact endpoint
   yet, so nothing has reached Mailpit. First mail-sending endpoint proves it.
 - `From:` becomes `no-reply@forty.life`. Today it is `no-reply@mail.tm14.life`, a domain nobody owns,
@@ -418,6 +443,13 @@ fixture's functions.
 every check and deploys nothing.
 
 ## Open — needs Matt
+
+- ⚠ **Decide whether to rotate the dev database password in `.env.dev`.** It was printed into a
+  session transcript on 30 Dec 2026 by `docker compose config`, which renders every service's
+  resolved environment, not just the one being inspected. The container binds to `127.0.0.1:6213`
+  and `.env.dev` is gitignored, so nothing left this machine and nothing is in the repository.
+  Rotating means editing `.env.dev` and running the launcher again, which recreates the database
+  container. ⚠ Filter `docker compose config` to the service in question, or do not run it.
 
 - ⚠ **Those Dependabot bumps are half-applied on `main`, and this predates the move.** Only
   `packages.config` was updated — the `.csproj` HintPaths were not. So `main` asks for

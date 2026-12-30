@@ -41,7 +41,7 @@ public sealed partial class ScryfallClient(HttpClient http, ILogger<ScryfallClie
         PropertyNameCaseInsensitive = true,
     };
 
-    public async Task<Card> GetCardAsync(string name, string? setCode, CancellationToken ct)
+    public async Task<Card> GetByNameAsync(string name, string? setCode, CancellationToken ct)
     {
         var query = setCode is null
             ? $"cards/named?exact={Uri.EscapeDataString(name)}"
@@ -50,7 +50,7 @@ public sealed partial class ScryfallClient(HttpClient http, ILogger<ScryfallClie
         return CardMapping.ToCard(await GetAsync<ScryfallCard>(query, ct));
     }
 
-    public async Task<Card> GetCardAsync(string scryfallId, CancellationToken ct) =>
+    public async Task<Card> GetByIdAsync(string scryfallId, CancellationToken ct) =>
         CardMapping.ToCard(await GetAsync<ScryfallCard>($"cards/{Uri.EscapeDataString(scryfallId)}", ct));
 
     public async Task<CardPage> SearchAsync(string query, int page, CancellationToken ct)

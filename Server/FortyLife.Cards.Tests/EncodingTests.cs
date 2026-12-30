@@ -17,7 +17,7 @@ public sealed class EncodingTests
             "{ \"status\": 404, \"code\": \"not_found\", \"details\": \"No cards found matching \u201cBlak Lotuss\u201d\" }");
 
         var ex = await Should.ThrowAsync<ScryfallException>(
-            () => fake.Client().GetCardAsync("Blak Lotuss", null, Ct));
+            () => fake.Client().GetByNameAsync("Blak Lotuss", null, Ct));
 
         ex.Message.ShouldContain("\u201cBlak Lotuss\u201d");
         ex.Message.ShouldNotContain("\u00e2");
@@ -30,7 +30,7 @@ public sealed class EncodingTests
             "{ \"id\": \"a\", \"name\": \"Lim-D\u00fbl's Vault\", \"set\": \"ice\", \"set_name\": \"Ice Age\", " +
             "\"collector_number\": \"1\", \"rarity\": \"rare\", \"type_line\": \"Instant\", \"cmc\": 2.0 }");
 
-        var card = await fake.Client().GetCardAsync("Lim-D\u00fbl's Vault", null, Ct);
+        var card = await fake.Client().GetByNameAsync("Lim-D\u00fbl's Vault", null, Ct);
 
         card.Name.ShouldBe("Lim-D\u00fbl's Vault");
     }
@@ -42,7 +42,7 @@ public sealed class EncodingTests
         // turn every multi-byte sequence into mojibake.
         var fake = new NoCharsetScryfall();
 
-        var card = await fake.Client().GetCardAsync("\u00c6therling", null, Ct);
+        var card = await fake.Client().GetByNameAsync("\u00c6therling", null, Ct);
 
         card.Name.ShouldBe("\u00c6therling");
     }

@@ -30,7 +30,7 @@ public sealed class HealthController(
 
     /// <summary>
     /// Readiness. <c>503</c> only for unhealthy; degraded means expected but worth knowing, such as a
-    /// box outside Development whose mail goes to disk.
+    /// box outside Development still pointed at Mailpit.
     /// </summary>
     [HttpGet("ready")]
     public async Task<IActionResult> Ready(CancellationToken cancellationToken)
@@ -38,7 +38,6 @@ public sealed class HealthController(
         var databaseReachable = await database.Database.CanConnectAsync(cancellationToken);
 
         var delivers = !string.IsNullOrWhiteSpace(mail.Value.ServerToken)
-            && string.IsNullOrWhiteSpace(mail.Value.PickupDirectory)
             && string.IsNullOrWhiteSpace(mail.Value.MailpitUrl);
         var mailDegraded = !delivers && !environment.IsDevelopment();
 

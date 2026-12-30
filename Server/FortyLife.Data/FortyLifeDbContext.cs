@@ -10,6 +10,18 @@ public sealed class FortyLifeDbContext(DbContextOptions<FortyLifeDbContext> opti
     /// <summary>Exactly the length of <c>RefreshTokens.Hash</c>: lower-case hex of a SHA-256.</summary>
     private const int TokenHashLength = 64;
 
+    /// <summary>
+    /// A Scryfall id is a UUID in canonical form. ⚠ Not <c>IsFixedLength</c>: Pomelo 9.0.0 on EF Core
+    /// 9.0.23 throws a NullReferenceException out of RelationalTypeMappingSource.FindCollectionMapping
+    /// while building the relational model when these columns are fixed length.
+    /// </summary>
+    private const int ScryfallIdLength = 36;
+
+    /// <summary>Long enough for a double-faced card's joined name.</summary>
+    private const int CardNameLength = 200;
+
+    private const int SetCodeLength = 10;
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<Collection> Collections => Set<Collection>();
@@ -17,6 +29,10 @@ public sealed class FortyLifeDbContext(DbContextOptions<FortyLifeDbContext> opti
     public DbSet<CollectionCard> CollectionCards => Set<CollectionCard>();
 
     public DbSet<RefreshTokenRecord> RefreshTokens => Set<RefreshTokenRecord>();
+
+    public DbSet<CachedCard> CachedCards => Set<CachedCard>();
+
+    public DbSet<CardLookup> CardLookups => Set<CardLookup>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -94,6 +110,30 @@ public sealed class FortyLifeDbContext(DbContextOptions<FortyLifeDbContext> opti
             // RevokeAllAsync, and the sweep.
             token.HasIndex(t => t.SubjectId);
             token.HasIndex(t => t.ExpiresUtc);
+        });
+
+        modelBuilder.Entity<CachedCard>(card =>
+        {
+            card.HasKey(c => c.ScryfallId);
+
+            card.Property(c => c.ScryfallId).HasMaxLength(ScryfallIdLength);
+            card.Property(c => c.Name).HasMaxLength(CardNameLength).IsRequired();
+            card.Property(c => c.SetCode).HasMaxLength(SetCodeLength).IsRequired();
+            card.Property(c => c.Payload).HasColumnType("longtext").IsRequired();
+
+            // The sweep of entries nothing has asked for in a long time.
+            card.HasIndex(c => c.FetchedUtc);
+        });
+
+        modelBuilder.Entity<CardLookup>(lookup =>
+        {
+            lookup.HasKey(l => new { l.Name, l.SetCode });
+
+            lookup.Property(l => l.Name).HasMaxLength(CardNameLength);
+            lookup.Property(l => l.SetCode).HasMaxLength(SetCodeLength);
+            lookup.Property(l => l.ScryfallId).HasMaxLength(ScryfallIdLength).IsRequired();
+
+            lookup.HasIndex(l => l.ScryfallId);
         });
     }
 }

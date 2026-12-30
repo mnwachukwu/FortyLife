@@ -22,6 +22,61 @@ namespace FortyLife.Data.Migrations
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
+            modelBuilder.Entity("FortyLife.Data.CachedCard", b =>
+                {
+                    b.Property<string>("ScryfallId")
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<DateTime>("FetchedUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("SetCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.HasKey("ScryfallId");
+
+                    b.HasIndex("FetchedUtc");
+
+                    b.ToTable("CachedCards");
+                });
+
+            modelBuilder.Entity("FortyLife.Data.CardLookup", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("SetCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<DateTime>("FetchedUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ScryfallId")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.HasKey("Name", "SetCode");
+
+                    b.HasIndex("ScryfallId");
+
+                    b.ToTable("CardLookups");
+                });
+
             modelBuilder.Entity("FortyLife.Data.Collection", b =>
                 {
                     b.Property<int>("CollectionId")

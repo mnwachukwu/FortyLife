@@ -2,6 +2,12 @@
 # each service copies it in at start, so a restart runs the latest code without rebuilding.
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api
 
+# rsync does the copy in. tar only adds and overwrites, so a file deleted from the source stayed in
+# the working copy and kept being compiled.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends rsync \
+    && rm -rf /var/lib/apt/lists/*
+
 # The SDK image turns polling on, which costs 11-27% of a core at idle. Nothing here watches.
 ENV DOTNET_USE_POLLING_FILE_WATCHER=false \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
