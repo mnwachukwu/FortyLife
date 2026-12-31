@@ -592,3 +592,100 @@ main {
     color: var(--warning);
     font-size: 0.8125rem;
 }
+
+.collections,
+.collection-cards {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+}
+
+.collections li {
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.collections li a {
+    font-weight: 700;
+}
+
+.card-list {
+    font-family: var(--font-family-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+    white-space: pre;
+    overflow-wrap: normal;
+    overflow-x: auto;
+}
+
+.import-summary h4 {
+    margin: 1rem 0 0.4rem;
+}
+
+.import-summary ul {
+    margin: 0;
+    padding-left: 1.2rem;
+}
+
+/* User-authored Markdown, rendered to elements. Constrained so a description cannot dominate the
+   page: a heading in a description is smaller than the page's own. */
+.markdown {
+    margin: 1rem 0 1.5rem;
+}
+
+.markdown > :first-child {
+    margin-top: 0;
+}
+
+.markdown > :last-child {
+    margin-bottom: 0;
+}
+
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+    font-size: 1.1rem;
+    margin: 1rem 0 0.4rem;
+}
+
+.markdown ul,
+.markdown ol {
+    padding-left: 1.3rem;
+}
+
+.markdown blockquote {
+    margin: 0.75rem 0;
+    padding-left: 0.9rem;
+    border-left: 3px solid var(--line);
+    color: var(--muted);
+}
+
+.markdown code {
+    background: var(--surface-2);
+    padding: 0.1rem 0.3rem;
+    border-radius: 3px;
+}
+
+.markdown pre {
+    background: var(--surface-2);
+    padding: 0.75rem;
+    border-radius: var(--radius);
+    overflow-x: auto;
+}
+
+.markdown pre code {
+    background: none;
+    padding: 0;
+}
+
+/* A link whose scheme was refused renders with an empty href. It should not look clickable. */
+.markdown a[href=''] {
+    color: var(--muted);
+    text-decoration: line-through;
+    pointer-events: none;
+}

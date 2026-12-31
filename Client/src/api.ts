@@ -236,3 +236,127 @@ export interface ContactMessage {
 
 export const sendContactMessage = (message: ContactMessage): Promise<void> =>
     send<void>('/contact', message)
+
+/*
+ * Collections. ⚠ `description` is Markdown source, never HTML — it is rendered to elements by
+ * components/Markdown.tsx and must not reach dangerouslySetInnerHTML.
+ */
+
+export interface CollectionSummary {
+    id: number
+    name: string
+    isPrivate: boolean
+    distinctCards: number
+    totalCards: number
+    views: number
+    createdUtc: string
+    updatedUtc: string
+}
+
+export interface CollectionCardView {
+    id: number
+    scryfallId: string | null
+    name: string
+    setCode: string | null
+    setName: string | null
+    foil: boolean
+    isCommander: boolean
+    count: number
+}
+
+export interface CollectionView {
+    id: number
+    name: string
+    description: string | null
+    isPrivate: boolean
+    /** Whether the caller owns it, so the page knows to offer editing. */
+    mine: boolean
+    ownerDisplayName: string | null
+    views: number
+    createdUtc: string
+    updatedUtc: string
+    cards: CollectionCardView[]
+}
+
+export interface CollectionInput {
+    name: string
+    description: string | null
+    isPrivate: boolean
+}
+
+export interface CollectionCardInput {
+    scryfallId: string | null
+    name: string
+    setCode: string | null
+    setName: string | null
+    foil: boolean
+    isCommander: boolean
+    count: number
+}
+
+/** Mirrors FortyLife.Application.CardListEntry. */
+export interface CardListEntry {
+    count: number
+    name: string
+    setCode: string | null
+    foil: boolean
+    isCommander: boolean
+}
+
+/** Mirrors FortyLife.Application.CardListLineError. */
+export interface CardListLineError {
+    line: number
+    text: string
+    message: string
+}
+
+export interface ResolvedCard {
+    scryfallId: string
+    name: string
+    setCode: string
+    setName: string
+    foil: boolean
+    isCommander: boolean
+    count: number
+    imageUri: string | null
+}
+
+/** @param Unresolved Parsed fine, but Scryfall knows no such card. */
+export interface ImportResult {
+    resolved: ResolvedCard[]
+    unresolved: CardListEntry[]
+    errors: CardListLineError[]
+}
+
+export const listCollections = (): Promise<CollectionSummary[]> =>
+    request<CollectionSummary[]>('/collections')
+
+export const getCollection = (id: number, signal?: AbortSignal): Promise<CollectionView> =>
+    request<CollectionView>(`/collections/${id}`, { signal })
+
+export const createCollection = (input: CollectionInput): Promise<CollectionSummary> =>
+    send<CollectionSummary>('/collections', input)
+
+export const updateCollection = (id: number, input: CollectionInput): Promise<CollectionSummary> =>
+    request<CollectionSummary>(`/collections/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+    })
+
+export const deleteCollection = (id: number): Promise<void> =>
+    request<void>(`/collections/${id}`, { method: 'DELETE' })
+
+export const saveCollectionCards = (
+    id: number,
+    cards: CollectionCardInput[],
+): Promise<CollectionView> =>
+    request<CollectionView>(`/collections/${id}/cards`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cards }),
+    })
+
+/** Resolves a pasted list against Scryfall without writing anything. */
+export const importCardList = (rawList: string): Promise<ImportResult> =>
+    send<ImportResult>('/collections/import', { rawList })

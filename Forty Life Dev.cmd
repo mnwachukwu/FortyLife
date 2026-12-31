@@ -1,8 +1,8 @@
 @echo off
 rem Builds and starts Forty Life's dev containers, which copy in this folder's code each time they
-rem start, and opens the API's health endpoint.
+rem start, and opens the site.
 cd /d "%~dp0"
-set ADDRESS=https://localhost:6211/health
+set ADDRESS=https://localhost:6210/
 
 docker info >nul 2>&1
 if errorlevel 1 (
@@ -25,7 +25,8 @@ if errorlevel 1 (
 call :trust
 start "" %ADDRESS%
 echo.
-echo The API is at https://localhost:6211, its mail at http://localhost:6212, and its MySQL answers on
+echo The site is at https://localhost:6210, the API at https://localhost:6211, its mail at
+echo http://localhost:6212, and its MySQL answers on
 echo 127.0.0.1:6213 for MySQL Workbench, as fortylife, with the password in .env.dev. To see saved
 echo changes, restart a container, in Docker Desktop or with docker restart - that re-copies the
 echo source and restores, so it covers a package or project file too. Run this again only after

@@ -19,3 +19,23 @@ WORKDIR /src
 HEALTHCHECK NONE
 
 EXPOSE 6211
+
+# The client. Its node_modules is not built here: package.json takes @pluperfect/jwt and
+# @pluperfect/hcaptcha by relative path, and those siblings live outside this build context, so
+# COPY cannot reach them. compose.dev.yaml mounts them and the command installs at start instead.
+FROM node:24-slim AS web
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends rsync \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV npm_config_fund=false \
+    npm_config_audit=false \
+    npm_config_update_notifier=false
+
+# Holds the working copy, including the node_modules the container installs into.
+WORKDIR /src
+
+HEALTHCHECK NONE
+
+EXPOSE 6210

@@ -172,11 +172,23 @@ Four things that were not obvious and will recur:
 the API, MySQL 8.4, Mailpit, and Caddy. Ports from Forty Life's block: **6211** API, **6212** Mailpit,
 **6213** the dev database. What remains:
 
-- **The `fortylife-web-dev` service and Caddy's `https://localhost:6210` block.** Deferred because
-  the client does not exist, not overlooked — the API already names that origin as the one it allows.
 - **A `.sh` launcher** for macOS and Linux, as the rest of the fleet ships. Not written because it
   cannot be tested here.
 - **`compose.yaml`** for the release shape. Arrives with hosting.
+
+#### The client container
+
+- ⚠ **The `web` target copies no source and installs nothing at build time.** `package.json` takes
+  `@pluperfect/jwt` and `@pluperfect/hcaptcha` by relative path, and those siblings sit outside the
+  build context, so `COPY` cannot reach them — Docker refuses a path above the context. Compose mounts
+  them instead and the command runs `npm install` at start, with `node_modules` in the `web` volume so
+  every install after the first is incremental. ⚠ This is why a cold start takes minutes and why the
+  healthcheck's `start_period` is 10m.
+- ⚠ **The client is mounted at `/source/FortyLife/Client`, one level below the siblings**, matching
+  the two `..` in its `package.json`. Same reason the API's mount has three.
+- Caddy publishes 6210 as well now, and waits on the client being healthy. Its 127.0.0.1 block
+  redirects to localhost for the same reason the API's does: the allowed origin and the session
+  cookie do not apply to the other name.
 
 #### Things in here that are load-bearing
 
@@ -448,6 +460,55 @@ properties. No Tailwind, no CSS modules, no component libraries — matching `Co
   check, so this works now and fails the moment it is deployed. ⚠ The key has to be set before the
   client is published, and the failure is a validation error on the form rather than anything louder.
 - Jest unit tests and Playwright journeys, per the two-kinds-of-test convention. None written yet.
+
+### Open — needs Matt
+
+- **A bare count does not parse, and never has.** `4x Lightning Bolt` works; `4 Lightning Bolt`
+  parses as a card named "4 Lightning Bolt", count 1, which then fails to resolve. Confirmed against
+  the running container with a pasted list, and confirmed in both parsers: the new
+  `CardList.ParseLine` requires the first token to end in `x`, `X`, or `*`, and
+  `CardListParsingEngine.ParseCardList` required exactly the same. ⚠ Not a regression — the format
+  has always been documented as `[0x] cardname [(setcode) *F* *CMDR*]`. Worth raising because a bare
+  count is what MTG Arena and MTGO deck exports produce, so it is the most likely thing to be pasted.
+  ⚠ The reason it cannot just be added: a leading bare number is genuinely ambiguous, because card
+  names begin with one — `1996 World Champion` would become 1996 copies of "World Champion".
+- **A visitor is shown the view count from before their own visit.** The increment is an
+  `ExecuteUpdateAsync` and the already-loaded entity still carries the old value when it serializes,
+  so the first visitor to a collection sees 0. The stored count is correct, and the owner sees the
+  true total. Defensible as "views before you", but it is a choice rather than an accident.
+
+### Collections and Markdown — done
+
+- **Writes are one transaction on one `DbContext`.** Saving a card list deletes and re-inserts inside
+  `BeginTransactionAsync`, so the two commit together. The old `AddOrUpdateUserCollectionCard` deleted
+  through a second nested context that committed on its own, which lost the whole collection when the
+  re-insert failed.
+- **A save replaces the list rather than merging it**, because the client holds the authoritative list
+  and a merge cannot express a removal. ⚠ Saving an empty list therefore empties the collection, and
+  there is a test for exactly that.
+- **Import and save are separate endpoints**, as planned: `POST /collections/import` resolves a pasted
+  list against Scryfall and writes nothing. That split is what keeps a hundred-card save off the
+  network while a transaction is open.
+- ⚠ **A name Scryfall does not know is still saved**, without a printing. A typo or a very new card
+  must not be silently dropped out of somebody's list.
+- ⚠ **`CardList.Parse` already existed** in `FortyLife.Application`, with tests, and already fixed the
+  two parser bugs worth knowing about: the old one split on `Environment.NewLine`, so a list pasted
+  with Unix line endings parsed as a single line, and it stripped the count with `Replace`, which hit
+  every occurrence of the token rather than the leading one.
+- **Private collections answer 404 to everyone but their owner**, including signed-out visitors, and
+  the view count rises for visitors only. Both have tests.
+- **The Markdown renderer produces React elements and never an HTML string.** `rehype-raw` is
+  deliberately absent, so raw HTML in a description is text; `react/no-danger` is an oxlint error so
+  the shortcut cannot be taken later. ⚠ Do not switch to `marked`, which `Compass.Site` uses correctly
+  for its own trusted content — this input is a stranger's.
+- 🔴 **These verifications were run and are the test set when Jest is wired.** Eighteen link cases:
+  `javascript:` in four letter cases, with leading spaces, and split by tab, newline, carriage return,
+  and NUL; `data:`, `vbscript:`, `file:`, `ftp:`, and `blob:`; and http, https, mailto, a relative
+  path, and a query-plus-fragment surviving intact. Then eleven rendering cases checked by extracting
+  every tag and attribute that actually renders — a raw `<script>`, `<img onerror>`, `<svg onload>`,
+  `<iframe>`, `<style>`, an inline `<a onclick>`, two quote-escape attempts, and both bad link schemes
+  — with the result that only allowed elements render and no event-handler attribute appears on any of
+  them.
 
 ### Deck builder
 

@@ -91,13 +91,57 @@ services:
       # The working copy, so bin and obj outlive a restart.
       - build:/src
 
+  fortylife-web-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: web
+    container_name: fortylife-web-dev
+    environment:
+      # The API's own origin, through Caddy. Not a proxy: the client makes the same cross-origin
+      # request here that it makes in production.
+      VITE_API_URL: https://localhost:6211
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:6210/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      start_interval: 2s
+      timeout: 5s
+      retries: 3
+      # A cold container installs node_modules before it answers.
+      start_period: 10m
+    # Mirrors the saved code onto the working copy, then installs and serves it, so every start runs
+    # the latest code. node_modules is excluded from the copy and kept in the volume, so an install
+    # after the first is incremental. The client sits one level below the siblings, as the two .. in
+    # its package.json need.
+    command:
+      - sh
+      - -c
+      - >-
+        for p in FortyLife/Client Pluperfect.Jwt/client Pluperfect.hCaptcha/client; do
+        mkdir -p "/src/$$p";
+        rsync -a --delete --exclude=node_modules/ "/source/$$p/" "/src/$$p/" || exit 1;
+        done
+        && cd /src/FortyLife/Client
+        && npm install
+        && exec npm run dev -- --host 0.0.0.0
+    volumes:
+      # Read only, and read only at start, by the command above.
+      - ./Client:/source/FortyLife/Client:ro
+      - ../Pluperfect.Jwt:/source/Pluperfect.Jwt:ro
+      - ../Pluperfect.hCaptcha:/source/Pluperfect.hCaptcha:ro
+      # The working copy, so node_modules outlives a restart.
+      - web:/src
+
   fortylife-caddy-dev:
     image: caddy:2.11
     container_name: fortylife-caddy-dev
     depends_on:
       fortylife-api-dev:
         condition: service_healthy
+      fortylife-web-dev:
+        condition: service_healthy
     ports:
+      - "127.0.0.1:6210:6210"
       - "127.0.0.1:6211:6211"
     volumes:
       - ./Caddyfile.dev:/etc/caddy/Caddyfile:ro
@@ -127,5 +171,7 @@ volumes:
     name: fortylife-dev-database
   build:
     name: fortylife-dev-build
+  web:
+    name: fortylife-dev-web
   caddy:
     name: fortylife-dev-caddy

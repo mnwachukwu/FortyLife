@@ -1,5 +1,5 @@
 # The dev containers over HTTPS. Caddy makes its own authority, which the launcher asks Windows to
-# trust. The client's localhost:6210 block arrives with the client.
+# trust.
 {
 	skip_install_trust
 	auto_https disable_redirects
@@ -13,12 +13,22 @@
 	}
 }
 
+https://localhost:6210 {
+	tls internal
+	reverse_proxy fortylife-web-dev:6210
+}
+
 https://localhost:6211 {
 	tls internal
 	reverse_proxy fortylife-api-dev:6211
 }
 
 # Docker Desktop's links name 127.0.0.1, where the allowed origin and the session cookie do not apply.
+https://127.0.0.1:6210 {
+	tls internal
+	redir https://localhost:{http.request.port}{uri} 308
+}
+
 https://127.0.0.1:6211 {
 	tls internal
 	redir https://localhost:{http.request.port}{uri} 308

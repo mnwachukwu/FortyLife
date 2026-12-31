@@ -2,6 +2,8 @@ import { Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout.tsx'
 import { About } from './pages/About.tsx'
 import { Card } from './pages/Card.tsx'
+import { Collection } from './pages/Collection.tsx'
+import { Collections } from './pages/Collections.tsx'
 import { Cards } from './pages/Cards.tsx'
 import { ConfirmEmail } from './pages/ConfirmEmail.tsx'
 import { Contact } from './pages/Contact.tsx'
@@ -21,6 +23,8 @@ export function App() {
                 <Route path="cards/:id" element={<Card />} />
                 <Route path="about" element={<About />} />
                 <Route path="contact" element={<Contact />} />
+                <Route path="collections" element={<Collections />} />
+                <Route path="collections/:id" element={<Collection />} />
                 <Route path="sign-in" element={<SignIn />} />
                 <Route path="register" element={<Register />} />
                 <Route path="confirm-email" element={<ConfirmEmail />} />
