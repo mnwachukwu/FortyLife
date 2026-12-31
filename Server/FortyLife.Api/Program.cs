@@ -100,6 +100,19 @@ builder.Services.AddOptions<PasswordHashingOptions>()
 builder.Services.AddSingleton<IPasswordHasher>(provider =>
     new PasswordHasher(provider.GetRequiredService<IOptions<PasswordHashingOptions>>().Value));
 
+builder.Services.AddSingleton<IValidateOptions<SiteSettings>, SiteSettingsValidator>();
+builder.Services.AddOptions<SiteSettings>()
+    .Bind(builder.Configuration.GetSection(SiteSettings.Section))
+    .ValidateOnStart();
+
+builder.Services.AddSingleton<IValidateOptions<MailSettings>, MailSettingsValidator>();
+builder.Services.AddOptions<MailSettings>()
+    .Bind(builder.Configuration.GetSection(MailSettings.Section))
+    .ValidateOnStart();
+
+builder.Services.AddSingleton<AccountTokens>();
+builder.Services.AddScoped<AccountMail>();
+
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<Sessions>();
 builder.Services.AddScoped<SignInService>();

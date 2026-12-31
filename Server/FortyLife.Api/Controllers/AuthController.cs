@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using FortyLife.Api.Auth;
+using FortyLife.Application;
 using FortyLife.Data;
+using Pluperfect.HCaptcha;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,7 +18,12 @@ public sealed class AuthController(
     FortyLifeDbContext db,
     SignInService signIn,
     Sessions sessions,
-    IAntiforgery antiforgery) : ControllerBase
+    AccountTokens tokens,
+    AccountMail mail,
+    IPasswordHasher passwords,
+    ICaptchaVerifier captcha,
+    IAntiforgery antiforgery,
+    TimeProvider time) : ControllerBase
 {
     /// <summary>
     /// Hands the client an antiforgery token to echo as <c>X-CSRF-TOKEN</c>. Anonymous, because a
@@ -100,6 +107,177 @@ public sealed class AuthController(
         return NoContent();
     }
 
+    [HttpPost("register")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!string.Equals(request.Password, request.ConfirmPassword, StringComparison.Ordinal))
+        {
+            ModelState.AddModelError(nameof(request.ConfirmPassword), "The passwords do not match.");
+        }
+
+        // ⚠ A failed challenge is an ordinary outcome, not an exception — and a verifier that cannot
+        // reach hCaptcha reports failure too, because an unverifiable submission is not a verified
+        // one. There is no score to threshold.
+        if (!(await captcha.VerifyAsync(request.CaptchaToken ?? string.Empty, ct)).Success)
+        {
+            ModelState.AddModelError(nameof(request.CaptchaToken), "Captcha verification failed. Please try again.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return ValidationProblem(ModelState);
+        }
+
+        var email = SignInService.Normalize(request.Email);
+
+        if (await db.Users.AnyAsync(u => u.Email == email, ct))
+        {
+            ModelState.AddModelError(nameof(request.Email), "That email address already has an account.");
+
+            return ValidationProblem(ModelState);
+        }
+
+        var user = new User
+        {
+            Email = email,
+            PasswordHash = passwords.Hash(request.Password),
+            DisplayName = request.DisplayName.Trim(),
+            SecurityStamp = NewStamp(),
+            CreatedUtc = time.GetUtcNow(),
+        };
+
+        db.Users.Add(user);
+        await db.SaveChangesAsync(ct);
+
+        await mail.SendConfirmationAsync(
+            user.Email,
+            user.DisplayName,
+            tokens.IssueEmailConfirmation(user.Email),
+            ct);
+
+        return Accepted(new { status = "confirmationSent" });
+    }
+
+    [HttpPost("confirm-email")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ConfirmEmail(CodeRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (tokens.ReadEmailConfirmation(request.Code) is not { } email)
+        {
+            return BadRequest(new { reason = InvalidToken });
+        }
+
+        if (await db.Users.FirstOrDefaultAsync(u => u.Email == email, ct) is not { } user)
+        {
+            return BadRequest(new { reason = InvalidToken });
+        }
+
+        // Confirming twice is not an error: the link is in a mailbox and may be clicked again.
+        user.EmailConfirmedUtc ??= time.GetUtcNow();
+
+        await db.SaveChangesAsync(ct);
+
+        return NoContent();
+    }
+
+    [HttpPost("resend-confirmation")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ResendConfirmation(EmailRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var email = SignInService.Normalize(request.Email);
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
+
+        if (user is { EmailConfirmedUtc: null })
+        {
+            await mail.SendConfirmationAsync(
+                user.Email,
+                user.DisplayName,
+                tokens.IssueEmailConfirmation(user.Email),
+                ct);
+        }
+
+        // Always 202, whether or not the address exists. Anything else turns this endpoint into a
+        // way to enumerate accounts.
+        return Accepted();
+    }
+
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ForgotPassword(EmailRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var email = SignInService.Normalize(request.Email);
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
+
+        if (user is { EmailConfirmedUtc: not null })
+        {
+            await mail.SendPasswordResetAsync(
+                user.Email,
+                user.DisplayName,
+                tokens.IssuePasswordReset(user.Email, user.PasswordHash),
+                ct);
+        }
+
+        return Accepted();
+    }
+
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!string.Equals(request.Password, request.ConfirmPassword, StringComparison.Ordinal))
+        {
+            ModelState.AddModelError(nameof(request.ConfirmPassword), "The passwords do not match.");
+
+            return ValidationProblem(ModelState);
+        }
+
+        // The token names its own subject, so the link does not have to carry the address.
+        if (tokens.ReadPasswordReset(request.Code) is not { } reset)
+        {
+            return BadRequest(new { reason = InvalidToken });
+        }
+
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == reset.Email, ct);
+
+        // Checked against the hash it was issued for, so a link already used fails here exactly as
+        // an expired one does — single use, with nothing stored to make it so.
+        if (user is null || !AccountTokens.MatchesCurrentPassword(reset, user.PasswordHash))
+        {
+            return BadRequest(new { reason = InvalidToken });
+        }
+
+        user.PasswordHash = passwords.Hash(request.Password);
+        user.SecurityStamp = NewStamp();
+        user.FailedLoginCount = 0;
+        user.LockoutEndUtc = null;
+
+        // Resetting a password confirms the address: the link only reached a mailbox that owns it.
+        user.EmailConfirmedUtc ??= time.GetUtcNow();
+
+        await db.SaveChangesAsync(ct);
+
+        // Whoever knew the old password is signed out everywhere, which is the point of a reset.
+        await sessions.EndAllAsync(user, "Password reset.", ct);
+
+        return NoContent();
+    }
+
+    private static string NewStamp() => Guid.NewGuid().ToString("N");
+
+    /// <summary>One reason for every bad token, so a caller learns nothing from which it was.</summary>
+    private const string InvalidToken = "invalidToken";
+
     private static MeView Describe(User user) =>
         new(true, user.Id, user.Email, user.EmailConfirmedUtc is not null);
 }
@@ -108,6 +286,22 @@ public sealed record MeView(bool SignedIn, int? Id, string? Email, bool EmailCon
 
 // ⚠ The attributes sit on the constructor parameters, not on [property:]. MVC throws rather than
 // ignoring validation metadata that a record moved onto its properties.
+public sealed record RegisterRequest(
+    [Required][EmailAddress] string Email,
+    [Required][StringLength(64, MinimumLength = 2)] string DisplayName,
+    [Required][StringLength(256, MinimumLength = 12)] string Password,
+    [Required] string ConfirmPassword,
+    string? CaptchaToken);
+
+public sealed record CodeRequest([Required] string Code);
+
+public sealed record EmailRequest([Required][EmailAddress] string Email);
+
+public sealed record ResetPasswordRequest(
+    [Required] string Code,
+    [Required][StringLength(256, MinimumLength = 12)] string Password,
+    [Required] string ConfirmPassword);
+
 public sealed record LoginRequest(
     [Required][EmailAddress] string Email,
     [Required] string Password,

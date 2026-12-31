@@ -42,6 +42,52 @@ public sealed class ForwardedHeadersSettings
     public string[] KnownProxies { get; init; } = [];
 }
 
+/// <summary>Where the client is, so a mailed link points at a page rather than at the API.</summary>
+public sealed class SiteSettings
+{
+    public const string Section = "Site";
+
+    public string ClientBaseUrl { get; init; } = "";
+}
+
+public sealed class SiteSettingsValidator : IValidateOptions<SiteSettings>
+{
+    public ValidateOptionsResult Validate(string? name, SiteSettings options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        return Uri.TryCreate(options.ClientBaseUrl, UriKind.Absolute, out _)
+            ? ValidateOptionsResult.Success
+            : ValidateOptionsResult.Fail(
+                $"{SiteSettings.Section}:ClientBaseUrl must be an absolute URL, such as https://forty.life.");
+    }
+}
+
+/// <summary>
+/// Who application mail is from. The transport's own options carry only the transport; the address
+/// is this application's.
+/// </summary>
+public sealed class MailSettings
+{
+    public const string Section = "Mail";
+
+    public string From { get; init; } = "";
+
+    public string FromDisplayName { get; init; } = "";
+}
+
+public sealed class MailSettingsValidator : IValidateOptions<MailSettings>
+{
+    public ValidateOptionsResult Validate(string? name, MailSettings options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        return string.IsNullOrWhiteSpace(options.From)
+            ? ValidateOptionsResult.Fail($"{MailSettings.Section}:From is not configured.")
+            : ValidateOptionsResult.Success;
+    }
+}
+
 public sealed class DatabaseSettings
 {
     public const string Section = "ConnectionStrings";

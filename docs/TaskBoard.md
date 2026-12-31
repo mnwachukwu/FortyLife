@@ -329,12 +329,36 @@ later migration rather than a reshape.
   The work factors are stored with the hash so they can be raised later; `NeedsRehash` reports an
   older hash so a login that already holds the plaintext can re-hash it, which is the upgrade path
   OWASP describes.
-- Activation and password-reset links as Data Protection `ITimeLimitedDataProtector` payloads with no
-  database rows, one protector per purpose, after PokéStory's `SiteTokens`. The reset token carries a
-  fingerprint of the hash it was issued against, which makes it single-use without a used-tokens
-  table. ⚠ All of it depends on the key ring being persisted to a fixed path — `StateDirectory=` in
-  the unit, which fails quietly by logging everyone out on every restart.
-- Lockout and rate limiting, neither of which exists today.
+- **Decision: confirmation and reset links are protected payloads, not rows**, after PokeStory's
+  `SiteTokens`. One protector per purpose, so a confirmation token cannot be spent as a reset.
+  ⚠ **The reset token carries a fingerprint of the hash it was issued against**, which is what makes
+  it single-use with nothing stored: spending it changes the hash, so the second attempt fails for
+  the same reason an expired one does. Changing a purpose string invalidates every outstanding token
+  of that kind.
+- **Decision: a reset confirms the address and ends every session.** The link only reached a mailbox
+  that owns the address, and whoever knew the old password is signed out — the security stamp changes
+  and every refresh token is revoked.
+- **Decision: `forgot-password` and `resend-confirmation` always answer 202**, whether or not the
+  address exists, so neither can be used to enumerate accounts. ⚠ **`register` cannot do this** and
+  says "that email address already has an account", as PokeStory does — the address has to be
+  reusable by its owner, so the refusal has to be visible. That is the one enumeration vector left
+  open on purpose, and the per-IP rate limit is what bounds it.
+- ⚠ **Only a confirmed address is sent a reset.** Confirming is what proves the address belongs to
+  the person asking; sending a reset to an unconfirmed one would let a mistyped registration be
+  taken over by whoever owns the address that was actually typed.
+- **Decision: lockout lives on the user row, rate limiting covers the rest.** `LockoutEndUtc` and
+  `FailedLoginCount` were already on `User`, so per-account lockout is five failures then fifteen
+  minutes. ⚠ Those counters only throttle accounts that exist, so a per-IP fixed window of 20 a
+  minute on the auth routes is what stands between an attacker and an unlimited sweep of guessed
+  addresses. PokeStory throttles in memory by email instead and has no such columns.
+- **Decision: deny by default**, as Scry does — `SetFallbackPolicy(RequireAuthenticatedUser())`, so
+  a route is public only with `[AllowAnonymous]`. The card, price, and health routes carry it.
+- ⚠ **`/auth/me` always answers with an object**, never an empty 204. `Ok(null)` on an
+  `ActionResult<T>` becomes 204, which gives the client two shapes to handle for one question. It
+  also re-reads the user, so a deleted account reports signed out. Scry's `MeView` is the model.
+- ⚠ **Validation attributes on a request record go on the constructor parameters, not `[property:]`.**
+  MVC throws `InvalidOperationException` rather than ignoring metadata a record moved onto its
+  properties, so every request to that action is a 500. Caught by `FortyLife.Api.Tests`.
 - Gone by construction: the open redirect at `AccountController.cs:87`, and the `MemoryCache` holding
   fully-materialized users including `PasswordHash` and `PasswordSalt` for seven days.
 - ⚠ The client holds nothing in `localStorage` or `sessionStorage`. `createAuthClient` from
@@ -435,6 +459,11 @@ fixture's functions.
 
 ### Tests
 
+- **`FortyLife.Api.Tests` exists**, hosting the real API over SQLite with
+  `WebApplicationFactory<Program>`, after `Scry.Api.Tests`. ⚠ Its database host keeps one connection
+  for the whole host, unlike `FortyLife.Data.Tests`'s per-instance one, because every scope the API
+  creates has to see the same database.
+
 - **Server:** NUnit on SQLite through `IDatabaseHost`. A fresh clone runs them with no database
   server, no password, and no environment variable.
 - **Client unit:** Jest in jsdom, mocking the API, the router, and child pieces the unit does not own.
@@ -443,6 +472,14 @@ fixture's functions.
   `workflow_dispatch` alone, after `KSU_EuroSoft/.github/workflows/e2e.yml`.
 
 ### CI and deploy artifacts
+
+- 🔴 **The unit has to persist the Data Protection key ring**, or every confirmation and reset link
+  stops working on each restart and every session is dropped. ASP.NET warns about it at startup
+  rather than failing, so the symptom is "all my links are invalid" with a green health check.
+  `StateDirectory=fortylife-api` plus `Environment=HOME=/var/lib/fortylife-api` gives the default
+  file-system repository a stable home. ⚠ The dev container logs this warning now and keeps its keys
+  only in the container's writable layer: a `docker restart` keeps them, recreating the container
+  does not.
 
 - `client.yml` and `api.yml`, one workflow per concern so each gets its own badge, **and the badges go
   in the README in the same change**. Name each workflow for its concern, because the badge renders

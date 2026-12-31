@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Pluperfect.Mail;
 
 namespace FortyLife.Api.Tests;
 
@@ -22,6 +23,9 @@ public sealed class FortyLifeApiFactory : WebApplicationFactory<Program>
     public const string Password = "correct horse battery staple";
 
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
+
+    /// <summary>Every message the API sent during the test.</summary>
+    public FakeMailer Mail { get; } = new();
 
     public FortyLifeApiFactory() => _connection.Open();
 
@@ -86,6 +90,9 @@ public sealed class FortyLifeApiFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<IPasswordHasher>();
             services.AddSingleton<IPasswordHasher>(new PasswordHasher(Cheap));
+
+            services.RemoveAll<IMailer>();
+            services.AddSingleton<IMailer>(Mail);
         });
     }
 
