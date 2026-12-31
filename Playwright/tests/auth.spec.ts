@@ -1,4 +1,4 @@
-import { anAddress, confirm, expect, register, signIn, test } from './fixtures'
+import { PASSWORD, anAddress, confirm, expect, register, signIn, test } from './fixtures'
 
 // Registration, confirmation, and sign-in, through the pages a person uses. The confirmation code is
 // read back from the API rather than from a real inbox; everything else is the real application.
@@ -67,4 +67,28 @@ test('signing out returns the header to a signed-out visitor', async ({ page }) 
 
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeHidden()
+})
+
+// Guards the fix that gave the hook's script load a deadline. Without one, a stalled request fires
+// neither load nor error, and every submission waits on it forever.
+test.describe('with hCaptcha unreachable', () => {
+    test.use({ stubCaptcha: false })
+
+    test('registration finishes rather than leaving the button disabled', async ({ page }) => {
+        // Never fulfilled, so the request stalls the way a captive portal or a proxy that drops the
+        // connection stalls it — the case that fires neither event.
+        await page.route('https://js.hcaptcha.com/**', () => {})
+
+        await page.goto('/register')
+        await page.getByLabel('Email address').fill(anAddress('nocaptcha'))
+        await page.getByLabel('Display name').fill('No Captcha')
+        await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+        await page.getByLabel('Confirm password').fill(PASSWORD)
+        await page.getByRole('button', { name: 'Register' }).click()
+
+        // The hook gives up after ten seconds and yields a null token, which the E2E host accepts
+        // because it sets HCaptcha:Bypass. Before the deadline existed, this never arrived.
+        await expect(page.getByRole('heading', { name: 'Check your email' }))
+            .toBeVisible({ timeout: 30_000 })
+    })
 })

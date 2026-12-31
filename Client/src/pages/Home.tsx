@@ -1,12 +1,6 @@
 import { Link } from 'react-router-dom'
-import { LEAD_AFTER_LINK, LEAD_BEFORE_LINK, RELEASES, REPOSITORY } from '../content/home.ts'
+import { LEAD_AFTER_LINK, LEAD_BEFORE_LINK, REPOSITORY } from '../content/home.ts'
 import { useSession } from '../session.tsx'
-
-const DATE = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-
-function on(iso: string): string {
-    return DATE.format(new Date(`${iso}T00:00:00Z`))
-}
 
 export function Home() {
     const { me, loading } = useSession()
@@ -33,18 +27,6 @@ export function Home() {
                     </Link>
                 </p>
             )}
-
-            <h2>Latest changes</h2>
-            {RELEASES.map((release) => (
-                <section key={release.on}>
-                    <h3 className="release-date">{on(release.on)}</h3>
-                    <ul>
-                        {release.changes.map((change) => (
-                            <li key={change.text}>{change.text}</li>
-                        ))}
-                    </ul>
-                </section>
-            ))}
         </>
     )
 }

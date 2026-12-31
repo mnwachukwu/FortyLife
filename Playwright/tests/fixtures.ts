@@ -5,10 +5,9 @@ const API = 'http://localhost:6215'
 /**
  * A stand-in for hCaptcha's script.
  *
- * ⚠ A captcha is one of the few things a Playwright run fakes, and here it has to be. The real
- * script comes from js.hcaptcha.com, and where that cannot be reached the hook's loadScript never
- * settles — no timeout — so the register button sits on "Registering…" until the test gives up. The
- * E2E host sets HCaptcha:Bypass, so the token's value is never checked.
+ * A captcha is one of the few things a Playwright run fakes, and here it has to be: the real script
+ * comes from js.hcaptcha.com, which a run must not depend on. The E2E host sets HCaptcha:Bypass, so
+ * the token's value is never checked. Turn it off with `test.use({ stubCaptcha: false })`.
  */
 const HCAPTCHA_STUB = `window.hcaptcha = window.hcaptcha ?? {
     render: () => 'stub-widget',
@@ -17,13 +16,15 @@ const HCAPTCHA_STUB = `window.hcaptcha = window.hcaptcha ?? {
     remove: () => {},
 };`
 
-export const test = base.extend<{ captcha: void }>({
+export const test = base.extend<{ stubCaptcha: boolean; captcha: void }>({
+    stubCaptcha: [true, { option: true }],
+
     captcha: [
-        async ({ page }, use) => {
+        async ({ page, stubCaptcha }, use) => {
             // ⚠ Defined before any page script runs, rather than by intercepting the script request:
             // the hook's loadScript returns early when window.hcaptcha is already there, so nothing
             // is ever fetched. Routing the request works only if the request is made at all.
-            await page.addInitScript(HCAPTCHA_STUB)
+            if (stubCaptcha) await page.addInitScript(HCAPTCHA_STUB)
 
             await use()
         },
