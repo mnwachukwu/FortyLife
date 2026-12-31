@@ -404,8 +404,50 @@ properties. No Tailwind, no CSS modules, no component libraries — matching `Co
 - Paging. `CardSearchRequest`, `CardListRequest`, and `CardPrintingsRequest` all drain Scryfall's
   `has_more` into memory server-side, and the spoiler page renders a whole set at once.
 - Mobile: every page works at 360px, and the nav collapses to a hamburger with the pathname effect
-  that closes it on client-side navigation.
+  that closes it on client-side navigation. **Done for the shell** — the breakpoint is 52rem, chosen
+  for this bar's link count rather than copied.
+- **Decision: woff2 where it exists, woff for MPlantin, open-iconic still undecided.** Only `mana`
+  and `keyrune` ship a woff2, and both are wired as woff2. `mplantin` has no woff2 and is wired as
+  woff — it styles only the numeral inside a loyalty badge and already falls back to
+  `Garamond, Palatino, Times, serif`, so converting it is cosmetic and cheap to do later.
+  ⚠ **`open-iconic` is still unwired and undecided**: the client draws its icons as inline SVG the
+  way `Pluperfect.dev` does, so it may not be needed at all. ⚠ Nothing has been deleted or
+  converted; all nineteen files are still there.
+- ⚠ **The vendored `mana.min.css` and `keyrune.min.css` had their `@font-face` repointed** at
+  `/fonts/*.woff2`. Their own paths were `../fonts/mana.eot`, which resolves to nothing from
+  `src/styles/vendor/` and named no woff2. Their 141 and 269 class rules carry the glyph mappings
+  and are untouched. ⚠ `mana.min.css` also declares MPlantin's face, which is why that font is
+  reached through a stylesheet named for a different one.
+- **Symbol rendering is done**, split as `components/symbols.ts` (the lookup, no JSX) and
+  `components/Symbols.tsx` (`OracleText` and `ManaCost`). ⚠ The loyalty pass is anchored to the
+  start of a line and takes only `+N:`, `-N:`, and `0:`, so `{R}: All creatures...` is read as an
+  activated ability rather than a loyalty cost, and a `+1/+1` inside reminder text draws nothing.
+  Scryfall writes the minus as U+2212.
+- 🔴 **These 23 cases were verified by running the lookup, and are the Jest test set when Jest is
+  wired**: the eight symbol shapes (`{R}`, `{2}`, `{T}`→tap, `{Q}`→untap, `{W/U}`, `{R/P}`, `{2/R}`,
+  `{1/2}`→`1-2`), two unknown symbols staying as text, Jace's four loyalty shapes, Kenrith's three
+  mana-symbol lines, reminder text, a bare `3:`, and `+21:` being past the font's glyph range.
+- **The ports are claimed and in use: client 6210, API 6211.** ⚠ `D:\Repos\CLAUDE.md` still says
+  FortyLife's block is "held for its rewrite" and that it "runs on the ports in its own config" —
+  that row is now stale and wants updating.
 - Legacy redirects for the five old query-string URLs, or every existing bookmark lands on the 404.
+
+### Client, still owed after the shell
+
+- Symbol rendering, the markdown renderer, and the four bespoke stylesheets — all still as described
+  above, none started.
+- The pages behind the nav. `/cards` is **done** — search with an `AbortController` per query, and
+  a detail page with faces, legality, and prices. ⚠ **`/spoilers`, `/collections`, `/about`,
+  `/contact`, and `/account` are still linked and still fall through to the 404.** ⚠ Of those,
+  **`/spoilers` and `/collections` have no API behind them at all** — only `/cards`, `/prices`,
+  `/auth`, and `/health` exist, so those two are server work before they are client work.
+- ⚠ **The markdown renderer is still owed**, and it is the live stored XSS on the old site. Nothing
+  on the client renders user-authored text yet, so nothing is exposed today — but collections are
+  where that text lives, and the collections page is the next thing that would need it.
+- `VITE_HCAPTCHA_SITE_KEY` is unset, so `register` sends no captcha token. Development bypasses the
+  check, so this works now and fails the moment it is deployed. ⚠ The key has to be set before the
+  client is published, and the failure is a validation error on the form rather than anything louder.
+- Jest unit tests and Playwright journeys, per the two-kinds-of-test convention. None written yet.
 
 ### Deck builder
 

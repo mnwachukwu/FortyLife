@@ -1,0 +1,554 @@
+/*
+ * Forty Life's palette is Bootswatch Darkly, carried over as custom properties from the theme the
+ * MVC site shipped. The four rarity colors are not Darkly's: the old Site.css overrode the set
+ * symbol font's own colors to suit a dark page, and those four values are the site's identity.
+ */
+:root {
+    --bg: #222;
+    --surface: #303030;
+    --surface-2: #444;
+    --text: #fff;
+    --muted: #999;
+    --line: #444;
+
+    --primary: #375a7f;
+    --success: #00bc8c;
+    --info: #3498db;
+    --warning: #f39c12;
+    --danger: #e74c3c;
+
+    --link: var(--success);
+
+    --rarity-common: #dbdbc9;
+    --rarity-uncommon: #828e9b;
+    --rarity-rare: #afa749;
+    --rarity-mythic: #b2441c;
+
+    --sans: 'Lato', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+        sans-serif;
+
+    --radius: 0.25rem;
+    --gutter: 1.25rem;
+    --column: 72rem;
+
+    color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+}
+
+a {
+    color: var(--link);
+    text-decoration: none;
+}
+
+a:hover,
+a:focus-visible {
+    text-decoration: underline;
+}
+
+h1,
+h2,
+h3 {
+    line-height: 1.2;
+    margin: 0 0 0.6em;
+}
+
+:focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 2px;
+}
+
+/* Only a screen reader reads it; it still has to be focusable, so not display: none. */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.skip {
+    position: absolute;
+    left: -100vw;
+    top: 0;
+    z-index: 10;
+    padding: 0.6rem 1rem;
+    background: var(--surface);
+}
+
+.skip:focus {
+    left: 0;
+}
+
+.wrap {
+    max-width: var(--column);
+    margin: 0 auto;
+    padding: 0 var(--gutter);
+}
+
+/* Full bleed: keeps the gutter, drops the content column's width. */
+.site-header > .wrap {
+    max-width: none;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    min-height: 3.75rem;
+}
+
+.site-header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: color-mix(in oklab, var(--bg) 92%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-right: auto;
+    color: var(--text);
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.brand:hover {
+    text-decoration: none;
+}
+
+.nav {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.nav a {
+    color: var(--text);
+    padding: 0.25rem 0;
+    border-bottom: 2px solid transparent;
+}
+
+.nav a:hover {
+    text-decoration: none;
+    border-bottom-color: var(--line);
+}
+
+.nav a.is-active {
+    border-bottom-color: var(--success);
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.nav-toggle {
+    display: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0.45rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.nav-toggle svg {
+    width: 100%;
+    height: 100%;
+}
+
+main {
+    min-height: 60vh;
+    padding: 2rem 0 3rem;
+}
+
+.site-footer {
+    border-top: 1px solid var(--line);
+    padding: 1.5rem 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+
+.site-footer > .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    justify-content: space-between;
+}
+
+/* Forms */
+.form {
+    max-width: 26rem;
+}
+
+.field {
+    margin-bottom: 1rem;
+}
+
+.field label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-weight: 700;
+}
+
+.field input,
+.field textarea,
+.field select {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+}
+
+.field input:focus,
+.field textarea:focus {
+    border-color: var(--success);
+}
+
+.field .hint {
+    display: block;
+    margin-top: 0.3rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
+}
+
+.field .error {
+    display: block;
+    margin-top: 0.3rem;
+    color: var(--danger);
+    font-size: 0.8125rem;
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: var(--primary);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--primary) 85%, white);
+    text-decoration: none;
+}
+
+.button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.button.secondary {
+    background: var(--surface-2);
+}
+
+.form-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1.25rem;
+}
+
+/* The banner that replaces TempData["AlertMsg"] */
+.alert {
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-left-width: 4px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    margin-bottom: 1.25rem;
+}
+
+.alert[data-severity='success'] {
+    border-left-color: var(--success);
+}
+
+.alert[data-severity='error'] {
+    border-left-color: var(--danger);
+}
+
+.alert[data-severity='warning'] {
+    border-left-color: var(--warning);
+}
+
+.alert[data-severity='info'] {
+    border-left-color: var(--info);
+}
+
+.panel {
+    padding: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+/* ⚠ 52rem, not a number copied from another site: it is where this bar's link count stops fitting.
+   Below it the row becomes a block of text above the content rather than looking broken. */
+@media (max-width: 52rem) {
+    .nav-toggle {
+        display: block;
+    }
+
+    .nav {
+        display: none;
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 100%;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        padding: 0 var(--gutter) 0.75rem;
+        background: var(--bg);
+        border-bottom: 1px solid var(--line);
+    }
+
+    .nav[data-open] {
+        display: flex;
+    }
+
+    .nav a {
+        padding: 0.7rem 0.15rem;
+        border-bottom: none;
+        border-top: 1px solid var(--line);
+    }
+
+    .nav a.is-active {
+        color: var(--success);
+    }
+}
+
+/* Cards */
+.search {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+}
+
+.search .field {
+    flex: 1 1 22rem;
+    margin-bottom: 0;
+}
+
+.search .button {
+    margin-top: 1.7rem;
+}
+
+.count {
+    color: var(--muted);
+}
+
+.results {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: 1.25rem;
+}
+
+.result-link {
+    display: block;
+    color: var(--text);
+}
+
+.result-link img {
+    width: 100%;
+    height: auto;
+    border-radius: 4.75% / 3.5%;
+    display: block;
+}
+
+.result-name {
+    display: block;
+    margin-top: 0.4rem;
+    font-weight: 700;
+}
+
+.result-meta {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8125rem;
+}
+
+.pager {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 2rem;
+}
+
+.card-page {
+    display: grid;
+    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+}
+
+.card-art img {
+    width: 100%;
+    height: auto;
+    border-radius: 4.75% / 3.5%;
+    display: block;
+    margin-bottom: 1rem;
+}
+
+.type-line {
+    color: var(--muted);
+    margin: 0 0 0.75rem;
+}
+
+.oracle p {
+    margin: 0 0 0.6rem;
+}
+
+.printing {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.35rem 1rem;
+    margin: 1.5rem 0;
+}
+
+.printing dt {
+    color: var(--muted);
+}
+
+.printing dd {
+    margin: 0;
+}
+
+.rarity {
+    text-transform: capitalize;
+}
+
+.legalities {
+    list-style: none;
+    margin: 0 0 1.5rem;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: 0.35rem;
+}
+
+.legalities li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.legalities .format {
+    text-transform: capitalize;
+}
+
+.legalities .status {
+    text-transform: capitalize;
+    color: var(--muted);
+}
+
+.legalities li[data-legality='legal'] .status {
+    color: var(--success);
+}
+
+.legalities li[data-legality='banned'] .status {
+    color: var(--danger);
+}
+
+.legalities li[data-legality='restricted'] .status {
+    color: var(--warning);
+}
+
+.prices {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.prices caption {
+    text-align: left;
+    color: var(--muted);
+    padding-bottom: 0.5rem;
+}
+
+.prices th,
+.prices td {
+    padding: 0.4rem 0.5rem;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+}
+
+.prices thead th,
+.prices tbody th {
+    text-align: left;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+/* The set symbol's rarity coloring, carried over from the MVC site's own overrides. */
+.ss {
+    font-size: 1.4em;
+}
+
+.ss-common {
+    color: var(--rarity-common);
+}
+
+.ss-uncommon {
+    color: var(--rarity-uncommon);
+}
+
+.ss-rare {
+    color: var(--rarity-rare);
+}
+
+.ss-mythic {
+    color: var(--rarity-mythic);
+}
+
+.mana-cost {
+    white-space: nowrap;
+}
+
+@media (max-width: 52rem) {
+    .card-page {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .card-art {
+        max-width: 20rem;
+    }
+}

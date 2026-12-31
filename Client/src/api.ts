@@ -1,0 +1,227 @@
+import { createAuthClient } from '@pluperfect/jwt'
+
+const baseUrl = import.meta.env.VITE_API_URL
+
+let signedOut: () => void = () => {}
+
+/** Sets what happens when the session ends for good: a refresh was tried and refused. */
+export function onSignedOut(listener: () => void) {
+    signedOut = listener
+}
+
+// Holds no credential: the session is in HttpOnly cookies. It sends the CSRF header and refreshes
+// an expired session once.
+const authFetch = createAuthClient({ baseUrl, onSignedOut: () => signedOut() })
+
+/** The API's address, for anything that shows it. */
+export const apiUrl: string = baseUrl
+
+export class ApiError extends Error {
+    readonly status: number
+
+    /** The field errors from a `ValidationProblemDetails`, keyed as the server named them. */
+    readonly errors: Readonly<Record<string, string[]>>
+
+    constructor(status: number, message: string, errors: Record<string, string[]> = {}) {
+        super(message)
+        this.status = status
+        this.errors = errors
+    }
+
+    /** The first message for a field, matched case-insensitively — MVC camel-cases its keys. */
+    forField(name: string): string | undefined {
+        const key = Object.keys(this.errors).find((k) => k.toLowerCase() === name.toLowerCase())
+
+        return key === undefined ? undefined : this.errors[key][0]
+    }
+}
+
+// Only an answer that says it is JSON is read as JSON: a 202 or a 204 carries no body.
+async function readAnswer<T>(response: Response): Promise<T> {
+    const json = response.headers.get('content-type')?.includes('json')
+        ? await response.json().catch(() => null)
+        : null
+
+    if (!response.ok) {
+        const problem = json as
+            | { detail?: string; title?: string; errors?: Record<string, string[]> }
+            | null
+
+        throw new ApiError(
+            response.status,
+            problem?.detail ?? problem?.title ?? `The request failed (${response.status}).`,
+            problem?.errors ?? {},
+        )
+    }
+
+    return (json ?? undefined) as T
+}
+
+const request = async <T>(path: string, init?: RequestInit): Promise<T> =>
+    readAnswer<T>(await authFetch(path, init))
+
+const send = <T>(path: string, body: unknown): Promise<T> =>
+    request<T>(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    })
+
+/** Who is signed in. `signedIn` is false rather than the object being absent, so there is one shape. */
+export interface Me {
+    signedIn: boolean
+    id: number | null
+    email: string | null
+    emailConfirmed: boolean
+}
+
+export const getMe = (): Promise<Me> => request<Me>('/auth/me')
+
+/** Why a sign-in was refused. The server answers with one of these and nothing else. */
+export type SignInRefusal = 'invalid' | 'lockedOut' | 'notConfirmed'
+
+export interface SignInFailure {
+    ok: false
+    reason: SignInRefusal
+}
+
+export interface SignInSuccess {
+    ok: true
+    me: Me
+}
+
+/**
+ * Signs in, or says why not.
+ *
+ * ⚠ A refusal is a 401 carrying `{ reason }` rather than a problem document, so it is read here
+ * instead of becoming an `ApiError`. The three reasons are deliberately interchangeable to anyone
+ * guessing: only `lockedOut` and `notConfirmed` name a real state, and both require the password to
+ * have been right.
+ */
+export async function signIn(
+    email: string,
+    password: string,
+    rememberMe: boolean,
+): Promise<SignInSuccess | SignInFailure> {
+    const response = await authFetch('/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, rememberMe }),
+    })
+
+    if (response.status === 401) {
+        const body = (await response.json().catch(() => null)) as { reason?: SignInRefusal } | null
+
+        return { ok: false, reason: body?.reason ?? 'invalid' }
+    }
+
+    return { ok: true, me: await readAnswer<Me>(response) }
+}
+
+export const signOut = (): Promise<void> => send<void>('/auth/logout', {})
+
+export interface Registration {
+    email: string
+    displayName: string
+    password: string
+    confirmPassword: string
+    captchaToken: string | null
+}
+
+export const register = (registration: Registration): Promise<void> =>
+    send<void>('/auth/register', registration)
+
+export const confirmEmail = (code: string): Promise<void> => send<void>('/auth/confirm-email', { code })
+
+export const resendConfirmation = (email: string): Promise<void> =>
+    send<void>('/auth/resend-confirmation', { email })
+
+export const forgotPassword = (email: string): Promise<void> =>
+    send<void>('/auth/forgot-password', { email })
+
+export const resetPassword = (
+    code: string,
+    password: string,
+    confirmPassword: string,
+): Promise<void> => send<void>('/auth/reset-password', { code, password, confirmPassword })
+
+/*
+ * Cards.
+ *
+ * ⚠ These mirror FortyLife.Cards.Card and its neighbours member for member, including the two
+ * computed properties the server serializes: `isDoubleFaced` and `purchaseUri`.
+ */
+
+export interface CardImages {
+    small: string | null
+    normal: string | null
+    large: string | null
+    artCrop: string | null
+}
+
+export interface CardFace {
+    name: string
+    manaCost: string
+    typeLine: string
+    oracleText: string
+    colors: string[]
+    images: CardImages | null
+}
+
+export interface Card {
+    scryfallId: string
+    name: string
+    setCode: string
+    setName: string
+    collectorNumber: string
+    rarity: string
+    manaCost: string
+    cmc: number
+    typeLine: string
+    oracleText: string
+    colors: string[]
+    colorIdentity: string[]
+    legalities: Record<string, string>
+    faces: CardFace[]
+    images: CardImages | null
+    tcgPlayerId: number | null
+    releasedAt: string | null
+    isDoubleFaced: boolean
+    purchaseUri: string | null
+}
+
+/** One page of results, carrying Scryfall's own total rather than the page's length. */
+export interface CardPage {
+    cards: Card[]
+    totalCards: number
+    hasMore: boolean
+}
+
+/** Mirrors FortyLife.Cards.CardPrice. Every figure is absent when TCGplayer has no number for it. */
+export interface CardPrice {
+    tcgPlayerId: number
+    subType: string
+    low: number | null
+    mid: number | null
+    high: number | null
+    market: number | null
+    directLow: number | null
+}
+
+/** Mirrors FortyLife.Api.Controllers.CardPricesResponse. */
+export interface CardPrices {
+    scryfallId: string
+    name: string
+    setCode: string
+    tcgPlayerId: number | null
+    prices: CardPrice[]
+}
+
+export const searchCards = (q: string, page: number, signal?: AbortSignal): Promise<CardPage> =>
+    request<CardPage>(`/cards/search?q=${encodeURIComponent(q)}&page=${page}`, { signal })
+
+export const getCard = (id: string, signal?: AbortSignal): Promise<Card> =>
+    request<Card>(`/cards/${encodeURIComponent(id)}`, { signal })
+
+export const getCardPrices = (id: string, signal?: AbortSignal): Promise<CardPrices> =>
+    request<CardPrices>(`/cards/${encodeURIComponent(id)}/prices`, { signal })
