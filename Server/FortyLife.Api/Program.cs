@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Serialization;
 using FortyLife.Api.Configuration;
 using FortyLife.Api.Infrastructure;
+using FortyLife.Application;
 using FortyLife.Cards;
 using FortyLife.Data;
 using Microsoft.AspNetCore.Cors.Infrastructure;
@@ -79,6 +80,16 @@ builder.Services.AddPluperfectJwt(
     builder.Configuration,
     allowDevelopmentKey: builder.Environment.IsDevelopment(),
     secureOrigin: !builder.Environment.IsDevelopment());
+
+// The library ships no store: the read, revoke and insert of a rotation have to be one transaction
+// against this application's own context.
+builder.Services.AddScoped<IRefreshTokenStore, DbRefreshTokenStore>();
+
+builder.Services.AddOptions<PasswordHashingOptions>()
+    .Bind(builder.Configuration.GetSection(PasswordHashingOptions.Section))
+    .ValidateOnStart();
+builder.Services.AddSingleton<IPasswordHasher>(provider =>
+    new PasswordHasher(provider.GetRequiredService<IOptions<PasswordHashingOptions>>().Value));
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ScryfallExceptionHandler>();

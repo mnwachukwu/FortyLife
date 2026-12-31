@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FortyLife.Data\FortyLife.Data.csproj" />
+    <ProjectReference Include="..\FortyLife.Application\FortyLife.Application.csproj" />
     <ProjectReference Include="..\FortyLife.Cards\FortyLife.Cards.csproj" />
   </ItemGroup>
 

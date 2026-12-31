@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FortyLife.Cards\FortyLife.Cards.csproj" />
+    <ProjectReference Include="..\..\..\Pluperfect.Jwt\src\Pluperfect.Jwt\Pluperfect.Jwt.csproj" />
   </ItemGroup>
 
   <ItemGroup>

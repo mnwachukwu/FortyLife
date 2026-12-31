@@ -4,4 +4,8 @@
     <RootNamespace>FortyLife.Application</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Konscious.Security.Cryptography.Argon2" />
+  </ItemGroup>
+
 </Project>

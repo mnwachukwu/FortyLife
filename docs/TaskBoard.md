@@ -312,12 +312,23 @@ later migration rather than a reshape.
   holds no credential. ⚠ CSRF is therefore mandatory, not optional: `OriginFilter`,
   `AntiforgeryFilter`, and `SameSite=Lax`, all three. There is no bearer-header mode and one must not
   be added.
-- `IRefreshTokenStore` against the MySQL context. ⚠ `RedeemAsync` is **one transaction** — read,
-  revoke, insert. Split across three calls, two concurrent refreshes interleave and either both
-  succeed, defeating single-use, or both fail and sign a legitimate user out.
-- Argon2id via `Konscious.Security.Cryptography`, after Docketflow's `StringHasher`. ⚠ **Not its
-  `MemorySize`** — Docketflow uses 1 GB per hash in Release, which on a shared API box is an
-  availability problem rather than a security win on an endpoint anyone can reach.
+- **`DbRefreshTokenStore` follows Scry's and PokeStory's**, which already implement this interface
+  and agree with each other: one transaction, the revoke-all for a replay inside `RedeemAsync`, and
+  the subject reported on every outcome rather than only on `Ok`. ⚠ **Read those two before changing
+  this one** — `Pluperfect.Data/Scry/Server/src/Scry.Api/Auth/RefreshTokenStore.cs` and
+  `PokéStory/Site/Server/src/PokeStory.Data/RefreshTokenStore.cs`. The one deliberate difference is
+  that FortyLife links a rotation by `ReplacedByHash` rather than by row id, so both rows save in one
+  call instead of the replacement being saved first for its id.
+- ⚠ **Nexus, Scry, and PokeStory also have the endpoint layer** — `Auth/Sessions.cs`,
+  `SiteSignInService.cs`, and `Controllers/AccountController.cs`. Read them before writing
+  FortyLife's register, login, logout, and refresh actions.
+- **Decision: Argon2id at OWASP's headline minimum** — m=19456 (19 MiB), t=2, p=1, 16-byte salt,
+  32-byte hash, stored in PHC string format (`$argon2id$v=19$m=...,t=...,p=...$salt$hash`). OWASP
+  rates its five listed configurations as equal and says a hash should take under a second. ⚠ Not
+  Docketflow's 1 GB and eight lanes, which is ~54× the memory on an endpoint anyone can reach.
+  The work factors are stored with the hash so they can be raised later; `NeedsRehash` reports an
+  older hash so a login that already holds the plaintext can re-hash it, which is the upgrade path
+  OWASP describes.
 - Activation and password-reset links as Data Protection `ITimeLimitedDataProtector` payloads with no
   database rows, one protector per purpose, after PokéStory's `SiteTokens`. The reset token carries a
   fingerprint of the hash it was issued against, which makes it single-use without a used-tokens
