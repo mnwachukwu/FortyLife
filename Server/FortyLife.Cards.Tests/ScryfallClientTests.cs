@@ -26,6 +26,34 @@ public sealed class ScryfallClientTests
         }
         """;
 
+    /// <summary>One page holding the card above, which is the shape a search answers with.</summary>
+    private const string SearchJson = """
+        {
+          "object": "list",
+          "total_cards": 1,
+          "has_more": false,
+          "data": [
+            {
+              "id": "e9d5aee0-5963-41db-a22b-cfea40a967a3",
+              "name": "Island",
+              "set": "lea",
+              "set_name": "Limited Edition Alpha",
+              "collector_number": "294",
+              "rarity": "common",
+              "mana_cost": "",
+              "cmc": 0.0,
+              "type_line": "Basic Land — Island",
+              "oracle_text": "({T}: Add {U}.)",
+              "colors": [],
+              "color_identity": ["U"],
+              "legalities": { "commander": "legal" },
+              "image_uris": { "small": "https://img/small.jpg" },
+              "released_at": "1993-08-05"
+            }
+          ]
+        }
+        """;
+
     private static CancellationToken Ct => TestContext.CurrentContext.CancellationToken;
 
     [Test]
@@ -54,6 +82,30 @@ public sealed class ScryfallClientTests
         var request = fake.Requests.ShouldHaveSingleItem();
         request.Headers.UserAgent.ToString().ShouldContain("FortyLife");
         request.Headers.Accept.ToString().ShouldContain("application/json");
+    }
+
+    [Test]
+    public async Task A_sort_reaches_Scryfalls_order_parameter()
+    {
+        var fake = new FakeScryfall().ReturnsOk(SearchJson);
+
+        await fake.Client().SearchAsync("set:dsk", 1, "rarity", Ct);
+
+        var url = fake.Requests.ShouldHaveSingleItem().RequestUri!.ToString();
+
+        url.ShouldContain("order=rarity");
+        // ⚠ No dir: Scryfall's own direction per sort is what the old site wanted, rarity included.
+        url.ShouldNotContain("dir=");
+    }
+
+    [Test]
+    public async Task No_sort_sends_no_order_parameter()
+    {
+        var fake = new FakeScryfall().ReturnsOk(SearchJson);
+
+        await fake.Client().SearchAsync("set:dsk", 1, null, Ct);
+
+        fake.Requests.ShouldHaveSingleItem().RequestUri!.ToString().ShouldNotContain("order=");
     }
 
     [Test]
@@ -122,7 +174,7 @@ public sealed class ScryfallClientTests
             HttpStatusCode.NotFound,
             """{ "status": 404, "code": "not_found", "details": "No cards found." }""");
 
-        var page = await fake.Client().SearchAsync("name:zzzz", 1, Ct);
+        var page = await fake.Client().SearchAsync("name:zzzz", 1, null, Ct);
 
         page.Cards.ShouldBeEmpty();
         page.TotalCards.ShouldBe(0);

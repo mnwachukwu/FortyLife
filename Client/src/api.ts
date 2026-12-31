@@ -72,6 +72,8 @@ export interface Me {
     signedIn: boolean
     id: number | null
     email: string | null
+    /** What the header shows. The address is the fallback, not the label. */
+    displayName: string | null
     emailConfirmed: boolean
 }
 
@@ -248,8 +250,17 @@ export interface CardPrices {
     prices: CardPrice[]
 }
 
-export const searchCards = (q: string, page: number, signal?: AbortSignal): Promise<CardPage> =>
-    request<CardPage>(`/cards/search?q=${encodeURIComponent(q)}&page=${page}`, { signal })
+export const searchCards = (
+    q: string,
+    page: number,
+    signal?: AbortSignal,
+    order?: string,
+): Promise<CardPage> =>
+    request<CardPage>(
+        `/cards/search?q=${encodeURIComponent(q)}&page=${page}`
+        + (order === undefined ? '' : `&order=${encodeURIComponent(order)}`),
+        { signal },
+    )
 
 export const getCard = (id: string, signal?: AbortSignal): Promise<Card> =>
     request<Card>(`/cards/${encodeURIComponent(id)}`, { signal })
@@ -492,3 +503,64 @@ export const getDeckLegality = (id: number, signal?: AbortSignal): Promise<DeckL
 
 export const getDeckFormats = (signal?: AbortSignal): Promise<DeckFormatRules[]> =>
     request<DeckFormatRules[]>('/deck-formats', { signal })
+
+export interface CardSet {
+    code: string
+    name: string
+    setType: string
+    cardCount: number
+    releasedAt: string | null
+    iconSvgUri: string | null
+}
+
+export const listSets = (signal?: AbortSignal): Promise<CardSet[]> =>
+    request<CardSet[]>('/sets', { signal })
+
+export const getSet = (code: string, signal?: AbortSignal): Promise<CardSet> =>
+    request<CardSet>(`/sets/${encodeURIComponent(code)}`, { signal })
+
+export interface AccountDeck {
+    id: number
+    name: string
+    format: number
+    isPrivate: boolean
+    size: number
+    updatedUtc: string
+}
+
+export interface AccountCollection {
+    id: number
+    name: string
+    isPrivate: boolean
+    totalCards: number
+    updatedUtc: string
+}
+
+export interface Account {
+    id: number
+    email: string
+    displayName: string
+    /** Markdown source. Rendered by the client, never stored as HTML. */
+    aboutMe: string | null
+    createdUtc: string
+    emailConfirmed: boolean
+    deckCount: number
+    collectionCount: number
+    recentDecks: AccountDeck[]
+    recentCollections: AccountCollection[]
+}
+
+export interface AccountInput {
+    displayName: string
+    aboutMe: string | null
+}
+
+export const getAccount = (signal?: AbortSignal): Promise<Account> =>
+    request<Account>('/account', { signal })
+
+export const updateAccount = (input: AccountInput): Promise<Account> =>
+    request<Account>('/account', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+    })

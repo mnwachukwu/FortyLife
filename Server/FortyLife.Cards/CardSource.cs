@@ -7,7 +7,11 @@ public interface ICardSource
 
     Task<Card> GetByIdAsync(string scryfallId, CancellationToken ct);
 
-    Task<CardPage> SearchAsync(string query, int page, CancellationToken ct);
+    /// <param name="order">
+    /// Scryfall's sort: set (collector number), name, cmc, rarity, and the rest. Null takes
+    /// Scryfall's own relevance order.
+    /// </param>
+    Task<CardPage> SearchAsync(string query, int page, string? order, CancellationToken ct);
 
     /// <summary>Any number of identifiers: an implementation batches to Scryfall's limit itself.</summary>
     Task<(IReadOnlyList<Card> Found, IReadOnlyList<CardIdentifier> Missing)> GetManyAsync(
@@ -32,8 +36,8 @@ public sealed class ScryfallCardSource(ScryfallClient client) : ICardSource
     public Task<Card> GetByIdAsync(string scryfallId, CancellationToken ct) =>
         client.GetByIdAsync(scryfallId, ct);
 
-    public Task<CardPage> SearchAsync(string query, int page, CancellationToken ct) =>
-        client.SearchAsync(query, page, ct);
+    public Task<CardPage> SearchAsync(string query, int page, string? order, CancellationToken ct) =>
+        client.SearchAsync(query, page, order, ct);
 
     public async Task<(IReadOnlyList<Card> Found, IReadOnlyList<CardIdentifier> Missing)> GetManyAsync(
         IReadOnlyList<CardIdentifier> identifiers,

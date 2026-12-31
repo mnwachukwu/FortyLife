@@ -46,7 +46,8 @@ public sealed class FortyLifeApiFactory : WebApplicationFactory<Program>
     public async Task<User> AddUserAsync(
         string email = "matt@example.com",
         bool confirmed = true,
-        string? password = null)
+        string? password = null,
+        string displayName = "Matt")
     {
         await using var scope = Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<FortyLifeDbContext>();
@@ -55,7 +56,7 @@ public sealed class FortyLifeApiFactory : WebApplicationFactory<Program>
         {
             Email = email,
             PasswordHash = new PasswordHasher(Cheap).Hash(password ?? Password),
-            DisplayName = "Matt",
+            DisplayName = displayName,
             SecurityStamp = Guid.NewGuid().ToString("N"),
             CreatedUtc = DateTimeOffset.UtcNow,
             EmailConfirmedUtc = confirmed ? DateTimeOffset.UtcNow : null,

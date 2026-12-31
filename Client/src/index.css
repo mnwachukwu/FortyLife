@@ -1136,3 +1136,59 @@ input.deck-count {
         align-items: start;
     }
 }
+
+/* The spoiler page's three badges, as the old Spoilers view had them: the set code, the card count,
+   and the release date, each its own color. */
+.spoiler-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0 0 1rem;
+}
+
+.badge {
+    border-radius: 10rem;
+    padding: 0.2rem 0.65rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+    color: #000;
+}
+
+.badge[data-kind='code'] {
+    background: var(--info);
+}
+
+.badge[data-kind='count'] {
+    background: var(--surface-2);
+    color: var(--text);
+}
+
+.badge[data-kind='released'] {
+    background: var(--primary);
+    color: var(--text);
+}
+
+/* The account page's cards. Two columns where there is room, one below that — the same rule the
+   deck builder's columns follow. */
+.account-cards {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.account-cards h2 {
+    margin: 0 0 0.6rem;
+    font-size: 1.1rem;
+}
+
+.account-cards .panel > p:last-child {
+    margin-bottom: 0;
+}
+
+@media (min-width: 52rem) {
+    .account-cards {
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+    }
+}

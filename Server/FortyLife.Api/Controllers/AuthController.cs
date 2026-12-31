@@ -46,7 +46,7 @@ public sealed class AuthController(
         if (User.Identity?.IsAuthenticated != true
             || await db.Users.FirstOrDefaultAsync(u => u.Id == User.UserId(), ct) is not { } user)
         {
-            return new MeView(false, null, null, false);
+            return new MeView(false, null, null, null, false);
         }
 
         return Describe(user);
@@ -279,10 +279,16 @@ public sealed class AuthController(
     private const string InvalidToken = "invalidToken";
 
     private static MeView Describe(User user) =>
-        new(true, user.Id, user.Email, user.EmailConfirmedUtc is not null);
+        new(true, user.Id, user.Email, user.DisplayName, user.EmailConfirmedUtc is not null);
 }
 
-public sealed record MeView(bool SignedIn, int? Id, string? Email, bool EmailConfirmed);
+/// <param name="DisplayName">What the header shows. The address is the fallback, not the label.</param>
+public sealed record MeView(
+    bool SignedIn,
+    int? Id,
+    string? Email,
+    string? DisplayName,
+    bool EmailConfirmed);
 
 // ⚠ The attributes sit on the constructor parameters, not on [property:]. MVC throws rather than
 // ignoring validation metadata that a record moved onto its properties.

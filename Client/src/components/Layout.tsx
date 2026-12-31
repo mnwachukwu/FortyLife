@@ -84,7 +84,7 @@ export function Layout() {
                                         to="/account"
                                         className={({ isActive }) => (isActive ? 'is-active' : '')}
                                     >
-                                        {me.email}
+                                        {me.displayName ?? me.email}
                                     </NavLink>
                                     <button type="button" className="button secondary" onClick={() => void leave()}>
                                         Sign out

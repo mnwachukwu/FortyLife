@@ -132,12 +132,42 @@ public sealed class CachingCardSourceTests
     {
         var (source, upstream, _, clock) = Build();
 
-        await source.SearchAsync("island", 1, Ct);
-        await source.SearchAsync("island", 1, Ct);
+        await source.SearchAsync("island", 1, null, Ct);
+        await source.SearchAsync("island", 1, null, Ct);
         upstream.SearchCalls.ShouldBe(1);
 
         clock.Advance(TimeSpan.FromMinutes(11));
-        await source.SearchAsync("island", 1, Ct);
+        await source.SearchAsync("island", 1, null, Ct);
+        upstream.SearchCalls.ShouldBe(2);
+    }
+
+    [Test]
+    public async Task Two_sorts_of_one_query_do_not_share_a_cached_page()
+    {
+        // ⚠ The hazard the order is in the cache key for: without it, asking for a set by rarity
+        // after asking for it by collector number is served the collector-number page.
+        var (source, upstream, _, _) = Build();
+
+        await source.SearchAsync("set:dsk", 1, "set", Ct);
+        await source.SearchAsync("set:dsk", 1, "rarity", Ct);
+
+        upstream.SearchCalls.ShouldBe(2);
+
+        // And each is still cached under its own key.
+        await source.SearchAsync("set:dsk", 1, "set", Ct);
+        await source.SearchAsync("set:dsk", 1, "rarity", Ct);
+
+        upstream.SearchCalls.ShouldBe(2);
+    }
+
+    [Test]
+    public async Task An_unsorted_search_is_kept_apart_from_a_sorted_one()
+    {
+        var (source, upstream, _, _) = Build();
+
+        await source.SearchAsync("set:dsk", 1, null, Ct);
+        await source.SearchAsync("set:dsk", 1, "name", Ct);
+
         upstream.SearchCalls.ShouldBe(2);
     }
 
@@ -147,7 +177,7 @@ public sealed class CachingCardSourceTests
         var store = new FakeStore();
         var (source, _, _, _) = Build(store: store);
 
-        await source.SearchAsync("island", 1, Ct);
+        await source.SearchAsync("island", 1, null, Ct);
 
         store.Saved.ShouldContain(c => c.Name == "Island");
     }
@@ -217,7 +247,7 @@ public sealed class CachingCardSourceTests
             return Task.FromResult(Make("By id", "xxx") with { ScryfallId = scryfallId });
         }
 
-        public Task<CardPage> SearchAsync(string query, int page, CancellationToken ct)
+        public Task<CardPage> SearchAsync(string query, int page, string? order, CancellationToken ct)
         {
             SearchCalls++;
             return Task.FromResult(new CardPage([Make("Island", "lea")], 1, false));

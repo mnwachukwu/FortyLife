@@ -77,16 +77,18 @@ public sealed class CachingCardSource(
         return Remember(new StoredCard(card, time.GetUtcNow()), null, null);
     }
 
-    public async Task<CardPage> SearchAsync(string query, int page, CancellationToken ct)
+    public async Task<CardPage> SearchAsync(string query, int page, string? order, CancellationToken ct)
     {
-        var key = $"search|{query}|{page}";
+        // ⚠ The order is part of the key. Without it the same query in two sorts shares one entry
+        // and the second caller is served the first one's page.
+        var key = $"search|{query}|{order ?? ""}|{page}";
 
         if (Fresh<CardPage>(key, _options.SearchTtl) is { } hit)
         {
             return hit;
         }
 
-        var result = await upstream.SearchAsync(query, page, ct);
+        var result = await upstream.SearchAsync(query, page, order, ct);
 
         // The page's cards are stored individually too, so opening one of them is free.
         if (result.Cards.Count > 0)

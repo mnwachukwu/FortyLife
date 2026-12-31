@@ -53,10 +53,17 @@ public sealed partial class ScryfallClient(HttpClient http, ILogger<ScryfallClie
     public async Task<Card> GetByIdAsync(string scryfallId, CancellationToken ct) =>
         CardMapping.ToCard(await GetAsync<ScryfallCard>($"cards/{Uri.EscapeDataString(scryfallId)}", ct));
 
-    public async Task<CardPage> SearchAsync(string query, int page, CancellationToken ct)
+    public async Task<CardPage> SearchAsync(string query, int page, string? order, CancellationToken ct)
     {
         var path =
             $"cards/search?q={Uri.EscapeDataString(query)}&page={page.ToString(CultureInfo.InvariantCulture)}";
+
+        if (!string.IsNullOrEmpty(order))
+        {
+            // Scryfall's own direction for each sort already matches what the old site wanted —
+            // rarity runs mythic first — so dir is left off.
+            path += $"&order={Uri.EscapeDataString(order)}";
+        }
 
         // A search that matches nothing is a 404 here, which is an answer rather than a failure.
         ScryfallList<ScryfallCard> result;

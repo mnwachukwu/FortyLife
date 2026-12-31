@@ -21,12 +21,32 @@ public sealed class CardsController(ICardSource cards, IPriceSource prices) : Co
     public async Task<ActionResult<Card>> ById(string id, CancellationToken ct) =>
         await cards.GetByIdAsync(id, ct);
 
+    /// <summary>
+    /// Scryfall's sorts, as the spoiler page offers them. ⚠ An allowlist rather than a pass-through:
+    /// this value reaches Scryfall's own query string.
+    /// </summary>
+    private static readonly string[] Orders =
+        ["set", "name", "cmc", "rarity", "color", "usd", "released", "artist"];
+
     [HttpGet("search")]
     public async Task<ActionResult<CardPage>> Search(
         [FromQuery][Required] string q,
         [FromQuery][Range(1, 1000)] int page,
-        CancellationToken ct) =>
-        await cards.SearchAsync(q, page < 1 ? 1 : page, ct);
+        [FromQuery] string? order,
+        CancellationToken ct)
+    {
+        if (order is not null && !Orders.Contains(order, StringComparer.Ordinal))
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Unknown sort",
+                Detail = $"Sort by one of: {string.Join(", ", Orders)}.",
+            });
+        }
+
+        return await cards.SearchAsync(q, page < 1 ? 1 : page, order, ct);
+    }
 
     /// <summary>Looks many printings up at once, batched to Scryfall's limit.</summary>
     [HttpPost("collection")]

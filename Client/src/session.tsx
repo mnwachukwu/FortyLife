@@ -1,7 +1,13 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getMe, onSignedOut, signOut as endSession, type Me } from './api.ts'
 
-const SIGNED_OUT: Me = { signedIn: false, id: null, email: null, emailConfirmed: false }
+const SIGNED_OUT: Me = {
+    signedIn: false,
+    id: null,
+    email: null,
+    displayName: null,
+    emailConfirmed: false,
+}
 
 interface Session {
     me: Me
