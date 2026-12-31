@@ -31,6 +31,11 @@ export const AIMS: readonly Entry[] = [
         text: 'Card data is retrieved from the Scryfall API and cached, so Forty Life stays current with the most recent printings and spoilers.',
     },
     {
+        // Ships rather than pending: it is planned, as its own app, so it is not a promise with
+        // nothing behind it.
+        text: 'A companion mobile app for managing lists on the go, with image recognition for adding cards quickly. It is planned as a separate app rather than as part of Forty Life itself.',
+    },
+    {
         text: 'An open-source code base, so anyone can help make this the best Magic: The Gathering collection tracker available.',
     },
 ]

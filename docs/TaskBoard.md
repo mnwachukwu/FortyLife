@@ -482,10 +482,15 @@ fixture's functions.
     `import.meta.env.PROD`, which Vite folds to a constant, so the whole module is dropped from a
     production bundle — a runtime filter alone left the strings in the JavaScript, where anyone
     reading it finds a promise nobody is keeping. Verified by grepping `dist/`.
-  - 🔴 **Two of those five are promises to users that need a decision, not just code**: comments and
-    votes on public lists (no comment or vote tables exist in the data model), and the companion
-    mobile app with image recognition (no phase of the rewrite plans one). They stay invisible until
-    they are either planned or dropped from the copy.
+  - **Decision, Matt, 30 Dec 2026, on the companion mobile app: _"keep the note - it will be a
+    separate app instead of part of this"_.** So it ships rather than being held back — it is a real
+    plan, just not this repository's — and the copy says it is a separate app rather than part of
+    Forty Life itself. ⚠ Nothing in this rewrite builds it, and no phase should grow to.
+  - 🔴 **Still open, and still a promise rather than just unwritten code: comments and votes on
+    public lists.** No comment or vote table exists in the data model; `Collection` carries only
+    `IsPrivate` and `Views`. It stays invisible in production until it is either planned or dropped
+    from the copy. The other three held-back aims are ordinary unbuilt work — the deck builder,
+    twice, and TCGplayer keys.
 - `Home/Help.cshtml` links a Markdown specification with an empty `href=""`.
 - `Home/Index.cshtml` carries a hardcoded changelog dated 3.27.2019 with a comment apologizing for
   being hardcoded. It becomes data in `src/content/`, or it goes.

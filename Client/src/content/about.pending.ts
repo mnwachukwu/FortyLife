@@ -25,8 +25,4 @@ export const PENDING: readonly Entry[] = [
         text: 'Card pricing from TCGplayer.',
         pending: 'The pricing code is built, but this installation has no TCGplayer keys.',
     },
-    {
-        text: 'A companion mobile app for managing lists on the go, with image recognition for adding cards quickly.',
-        pending: 'No mobile app is planned in any phase of the rewrite.',
-    },
 ]
