@@ -27,3 +27,7 @@ Client/dist/
 
 # The dev launcher writes the dev database password here.
 .env.dev
+
+# The working record. Kept out of a public repository: it carries planning, decisions in Matt's own
+# words, and notes about the boxes. It still lives at docs/TaskBoard.md, which is where to look for it.
+docs/TaskBoard.md

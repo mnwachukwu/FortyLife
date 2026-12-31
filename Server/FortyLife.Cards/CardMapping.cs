@@ -19,7 +19,13 @@ internal static class CardMapping
         (card.CardFaces ?? []).Select(ToFace).ToList(),
         ToImages(card.ImageUris),
         card.TcgplayerId,
-        card.ReleasedAt);
+        card.ReleasedAt,
+        card.FlavorText ?? "",
+        card.Power,
+        card.Toughness,
+        card.Loyalty,
+        card.Artist,
+        card.Reserved);
 
     public static CardSet ToSet(ScryfallSet set) => new(
         set.Code,
@@ -35,7 +41,15 @@ internal static class CardMapping
         face.TypeLine,
         face.OracleText ?? "",
         face.Colors ?? [],
-        ToImages(face.ImageUris));
+        ToImages(face.ImageUris),
+        face.FlavorText ?? "",
+        face.Power,
+        face.Toughness,
+        face.Loyalty,
+        face.Artist);
+
+    public static CardRuling ToRuling(ScryfallRuling ruling) =>
+        new(ruling.Source, ruling.PublishedAt, ruling.Comment);
 
     private static CardImages? ToImages(ScryfallImageUris? uris) =>
         uris is null ? null : new CardImages(uris.Small, uris.Normal, uris.Large, uris.ArtCrop);

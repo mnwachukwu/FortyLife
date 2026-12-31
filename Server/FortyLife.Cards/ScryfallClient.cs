@@ -121,6 +121,28 @@ public sealed partial class ScryfallClient(HttpClient http, ILogger<ScryfallClie
     public async Task<CardSet> GetSetAsync(string code, CancellationToken ct) =>
         CardMapping.ToSet(await GetAsync<ScryfallSet>($"sets/{Uri.EscapeDataString(code)}", ct));
 
+    public async Task<IReadOnlyList<CardRuling>> GetRulingsAsync(string scryfallId, CancellationToken ct)
+    {
+        var result = await GetAsync<ScryfallList<ScryfallRuling>>(
+            $"cards/{Uri.EscapeDataString(scryfallId)}/rulings", ct);
+
+        return (result.Data ?? []).Select(CardMapping.ToRuling).ToList();
+    }
+
+    /// <summary>
+    /// Every printing of a name, newest first. ⚠ <c>!"name"</c> is an exact match, so a name that is
+    /// a prefix of another does not drag the other one in, and <c>unique=prints</c> is what makes
+    /// Scryfall answer with each printing rather than one card.
+    /// </summary>
+    public async Task<IReadOnlyList<Card>> GetPrintingsAsync(string name, CancellationToken ct)
+    {
+        var query = Uri.EscapeDataString($"!\"{name}\"");
+        var result = await GetAsync<ScryfallList<ScryfallCard>>(
+            $"cards/search?q={query}&unique=prints&order=released", ct);
+
+        return (result.Data ?? []).Select(CardMapping.ToCard).ToList();
+    }
+
     private async Task<T> GetAsync<T>(string path, CancellationToken ct)
     {
         using var response = await http.GetAsync(path, ct);

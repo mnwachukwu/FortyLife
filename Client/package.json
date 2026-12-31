@@ -13,6 +13,8 @@
     "@fontsource/lato": "^5.2.6",
     "@pluperfect/hcaptcha": "file:../../Pluperfect.hCaptcha/client",
     "@pluperfect/jwt": "file:../../Pluperfect.Jwt/client",
+    "keyrune": "^3.20.0",
+    "mana-font": "^1.18.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-markdown": "^10.1.0",

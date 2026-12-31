@@ -17,6 +17,10 @@ public interface ICardSource
     Task<IReadOnlyList<CardSet>> GetSetsAsync(CancellationToken ct);
 
     Task<CardSet> GetSetAsync(string code, CancellationToken ct);
+
+    Task<IReadOnlyList<CardRuling>> GetRulingsAsync(string scryfallId, CancellationToken ct);
+
+    Task<IReadOnlyList<Card>> GetPrintingsAsync(string name, CancellationToken ct);
 }
 
 /// <summary>Scryfall with no cache in front of it.</summary>
@@ -53,6 +57,12 @@ public sealed class ScryfallCardSource(ScryfallClient client) : ICardSource
     public Task<IReadOnlyList<CardSet>> GetSetsAsync(CancellationToken ct) => client.GetSetsAsync(ct);
 
     public Task<CardSet> GetSetAsync(string code, CancellationToken ct) => client.GetSetAsync(code, ct);
+
+    public Task<IReadOnlyList<CardRuling>> GetRulingsAsync(string scryfallId, CancellationToken ct) =>
+        client.GetRulingsAsync(scryfallId, ct);
+
+    public Task<IReadOnlyList<Card>> GetPrintingsAsync(string name, CancellationToken ct) =>
+        client.GetPrintingsAsync(name, ct);
 }
 
 /// <summary>A card as it was stored, with the time it was fetched so freshness is decided in one place.</summary>

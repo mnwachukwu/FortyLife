@@ -10,7 +10,16 @@ function Result({ card }: { card: Card }) {
     return (
         <li className="result">
             <Link to={`/cards/${card.scryfallId}`} className="result-link">
-                {art !== null && <img src={art} alt="" width={146} height={204} loading="lazy" />}
+                {art !== null && (
+                    <img
+                        className="mtg-card card-shadow"
+                        src={art}
+                        alt=""
+                        width={146}
+                        height={204}
+                        loading="lazy"
+                    />
+                )}
                 <span className="result-name">
                     {card.name} <ManaCost cost={card.manaCost} />
                 </span>

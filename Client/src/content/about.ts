@@ -50,3 +50,39 @@ export const PENDING_AIMS: readonly Entry[] = import.meta.env.PROD ? [] : PENDIN
 
 export const SCRYFALL_API = 'https://scryfall.com/docs/api'
 export const REPOSITORY = 'https://github.com/mnwachukwu/FortyLife'
+
+/** @param note Written in the second person, addressed to the project rather than about it. */
+export interface Attribution {
+    name: string
+    url: string
+    note: string
+}
+
+/**
+ * Who Forty Life is built on. Carried over from the old README's Attributions, which these replace.
+ *
+ * ⚠ Mana and Keyrune are Andrew Gioia's, and they are taken from his packages rather than vendored,
+ * so the credit names him and not just the fonts.
+ */
+export const ATTRIBUTIONS: readonly Attribution[] = [
+    {
+        name: 'Scryfall',
+        url: 'https://scryfall.com/docs/api',
+        note: 'Every card, printing, ruling, and legality here comes from Scryfall, which provides its API freely. Forty Life would not exist without it.',
+    },
+    {
+        name: 'TCGplayer',
+        url: 'https://www.tcgplayer.com/',
+        note: 'Card prices.',
+    },
+    {
+        name: 'Mana, by Andrew Gioia',
+        url: 'https://mana.andrewgioia.com/',
+        note: 'The mana symbols, set in a font, so a mana cost is text rather than a row of images. Still actively maintained.',
+    },
+    {
+        name: 'Keyrune, by Andrew Gioia',
+        url: 'https://keyrune.andrewgioia.com/',
+        note: 'The set symbols, in the same way, including the rarity colors. Also still actively maintained.',
+    },
+]

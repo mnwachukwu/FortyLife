@@ -38,6 +38,21 @@ internal sealed record ScryfallCard
     public int? TcgplayerId { get; init; }
 
     public DateOnly? ReleasedAt { get; init; }
+
+    public string? FlavorText { get; init; }
+
+    public string? Power { get; init; }
+
+    public string? Toughness { get; init; }
+
+    public string? Loyalty { get; init; }
+
+    public string? Artist { get; init; }
+
+    /// <summary>Scryfall's reserved-list flag.</summary>
+    public bool Reserved { get; init; }
+
+    public string? RulingsUri { get; init; }
 }
 
 internal sealed record ScryfallCardFace
@@ -53,6 +68,26 @@ internal sealed record ScryfallCardFace
     public IReadOnlyList<string>? Colors { get; init; }
 
     public ScryfallImageUris? ImageUris { get; init; }
+
+    public string? FlavorText { get; init; }
+
+    public string? Power { get; init; }
+
+    public string? Toughness { get; init; }
+
+    public string? Loyalty { get; init; }
+
+    public string? Artist { get; init; }
+}
+
+/// <summary>One entry of Scryfall's <c>rulings</c> list.</summary>
+internal sealed record ScryfallRuling
+{
+    public string Source { get; init; } = "";
+
+    public DateOnly? PublishedAt { get; init; }
+
+    public string Comment { get; init; } = "";
 }
 
 internal sealed record ScryfallImageUris

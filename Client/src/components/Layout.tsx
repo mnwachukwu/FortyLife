@@ -22,7 +22,6 @@ const NAV = [
     { to: '/spoilers', label: 'Spoilers' },
     { to: '/collections', label: 'Collections' },
     { to: '/about', label: 'About' },
-    { to: '/contact', label: 'Contact' },
 ]
 
 export function Layout() {
@@ -50,6 +49,12 @@ export function Layout() {
             <header className="site-header">
                 <div className="wrap">
                     <NavLink to="/" className="brand">
+                        <img
+                            src="/images/CommanderSetIconMythicRare.png"
+                            width={30}
+                            height={30}
+                            alt=""
+                        />
                         Forty Life
                     </NavLink>
 

@@ -182,6 +182,38 @@ public sealed class CachingCardSource(
         return set;
     }
 
+    public async Task<IReadOnlyList<CardRuling>> GetRulingsAsync(string scryfallId, CancellationToken ct)
+    {
+        var key = $"rulings|{scryfallId}";
+
+        if (Fresh<IReadOnlyList<CardRuling>>(key, _options.CardTtl) is { } hit)
+        {
+            return hit;
+        }
+
+        var rulings = await upstream.GetRulingsAsync(scryfallId, ct);
+        Store(key, rulings, _options.CardTtl, 1);
+
+        return rulings;
+    }
+
+    public async Task<IReadOnlyList<Card>> GetPrintingsAsync(string name, CancellationToken ct)
+    {
+        // The sets TTL, not the cards one: this list grows when a set is released, and the printings
+        // already in it do not change.
+        var key = $"printings|{name.ToUpperInvariant()}";
+
+        if (Fresh<IReadOnlyList<Card>>(key, _options.SetsTtl) is { } hit)
+        {
+            return hit;
+        }
+
+        var printings = await upstream.GetPrintingsAsync(name, ct);
+        Store(key, printings, _options.SetsTtl, Math.Max(1, printings.Count));
+
+        return printings;
+    }
+
     private async Task<List<CardIdentifier>> FromStoreAsync(
         List<CardIdentifier> wanted,
         List<Card> found,

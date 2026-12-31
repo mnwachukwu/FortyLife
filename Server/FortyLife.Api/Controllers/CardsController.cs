@@ -80,6 +80,35 @@ public sealed class CardsController(ICardSource cards, IPriceSource prices) : Co
             lookup.Prices);
     }
 
+    /// <summary>Wizards' and Scryfall's rulings for one printing, newest first as Scryfall returns them.</summary>
+    [HttpGet("{id}/rulings")]
+    public async Task<ActionResult<IReadOnlyList<CardRuling>>> Rulings(string id, CancellationToken ct) =>
+        new ActionResult<IReadOnlyList<CardRuling>>(await cards.GetRulingsAsync(id, ct));
+
+    /// <summary>
+    /// Every printing of a card's name, newest first. The old site asked Scryfall for this while
+    /// rendering the card detail; it is a separate request here so a slow answer cannot hold up the
+    /// page. ⚠ The current printing is included and flagged, where the old dropdown left it out of
+    /// the list and showed it on the button instead.
+    /// </summary>
+    [HttpGet("{id}/printings")]
+    public async Task<ActionResult<IReadOnlyList<CardPrinting>>> Printings(string id, CancellationToken ct)
+    {
+        var card = await cards.GetByIdAsync(id, ct);
+        var printings = await cards.GetPrintingsAsync(card.Name, ct);
+
+        return new ActionResult<IReadOnlyList<CardPrinting>>(printings
+            .Select(printing => new CardPrinting(
+                printing.ScryfallId,
+                printing.SetCode,
+                printing.SetName,
+                printing.CollectorNumber,
+                printing.Rarity,
+                printing.ReleasedAt,
+                printing.ScryfallId == card.ScryfallId))
+            .ToList());
+    }
+
     /// <summary>Caps one client request at eight Scryfall requests.</summary>
     private const int MaxIdentifiers = ScryfallClient.MaxIdentifiersPerRequest * 8;
 }
@@ -96,6 +125,16 @@ public sealed record CardPricesResponse(
     string SetCode,
     int? TcgPlayerId,
     IReadOnlyList<CardPrice> Prices);
+
+/// <param name="IsCurrent">Whether this is the printing being looked at.</param>
+public sealed record CardPrinting(
+    string ScryfallId,
+    string SetCode,
+    string SetName,
+    string CollectorNumber,
+    string Rarity,
+    DateOnly? ReleasedAt,
+    bool IsCurrent);
 
 public sealed record CardCollectionResponse(
     IReadOnlyList<Card> Found,

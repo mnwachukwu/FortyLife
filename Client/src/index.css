@@ -689,3 +689,200 @@ main {
     text-decoration: line-through;
     pointer-events: none;
 }
+
+/*
+ * Card images. Ported from the old site's Content/Site.css, which borrowed the rounded corners and
+ * the hatched backing from Scryfall so a card that has not loaded still reads as a card.
+ * Named mtg-card, not card-art: that one is already the detail page's wrapper.
+ */
+.mtg-card {
+    display: block;
+    border: 0;
+    font-size: 0;
+    overflow: hidden;
+    text-align: center;
+    color: #000;
+    border-radius: 4.75% / 3.5%;
+    background-image: repeating-linear-gradient(-55deg, #ddd, #ddd 5px, #ccc 5px, #ccc 10px);
+}
+
+/* The shadow that makes a card sit on the page rather than in it. */
+.card-shadow {
+    box-shadow:
+        0 4px 8px 0 rgb(0 0 0 / 20%),
+        0 6px 20px 0 rgb(0 0 0 / 19%);
+    border: 0;
+}
+
+/*
+ * The flip, from the old Content/CardFlip.css. Both faces are stacked and the container rotates, so
+ * the back is a real back rather than a second image swapped in.
+ */
+.flip-card {
+    perspective: 1000px;
+    width: 100%;
+    max-width: 24rem;
+    margin-inline: auto;
+}
+
+.flip-card-inner {
+    position: relative;
+    transition: transform 1.2s;
+    transform-style: preserve-3d;
+    /* Holds the box open around the absolutely positioned faces. */
+    aspect-ratio: 488 / 680;
+}
+
+.flip-card[data-flipped] .flip-card-inner {
+    transform: rotateY(180deg);
+}
+
+.flip-card-front,
+.flip-card-back {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+}
+
+.flip-card-back {
+    transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .flip-card-inner {
+        transition: none;
+    }
+}
+
+/* Legality badges, Commander first because this is a Commander site. */
+.legalities {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.legality {
+    border-radius: 10rem;
+    padding: 0.2rem 0.6rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.legality[data-status='legal'] {
+    background: var(--success);
+    color: #000;
+}
+
+.legality[data-status='restricted'] {
+    background: var(--warning);
+    color: #000;
+}
+
+/* Scryfall tells banned and not_legal apart, so these do too: a banned card exists in the format and
+   is forbidden, where not_legal was never in it. The old site showed both as "banned". */
+.legality[data-status='banned'] {
+    background: var(--danger);
+    color: #000;
+}
+
+.legality[data-status='not_legal'] {
+    background: var(--surface-2);
+    color: var(--muted);
+}
+
+/* Notes and rulings, two columns on desktop as the old view had them. */
+.rulings {
+    display: grid;
+    gap: 1rem;
+}
+
+@media (min-width: 52rem) {
+    .rulings {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+.ruling {
+    margin: 0;
+}
+
+.ruling-date {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-style: italic;
+}
+
+/* The printings disclosure. The summary is the current printing, as the old dropdown's button was. */
+.printings {
+    margin: 0.75rem 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.printings > summary {
+    cursor: pointer;
+    padding: 0.5rem 0.75rem;
+    font-weight: 700;
+    list-style-position: inside;
+}
+
+.printings > summary::marker {
+    color: var(--muted);
+}
+
+.printings ul {
+    margin: 0;
+    padding: 0 0.75rem 0.6rem;
+    list-style: none;
+    display: grid;
+    gap: 0.35rem;
+}
+
+.printings > p {
+    margin: 0;
+    padding: 0 0.75rem 0.6rem;
+}
+
+.card-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.flavor {
+    font-style: italic;
+    color: var(--muted);
+}
+
+.attributions {
+    margin: 0.75rem 0 0;
+}
+
+.attributions div + div {
+    margin-top: 0.9rem;
+}
+
+.attributions dt {
+    font-weight: 700;
+}
+
+.attributions dd {
+    margin: 0.15rem 0 0;
+    color: var(--muted);
+}
+
+/* The brand's Commander set icon, as the old navbar had it. */
+.brand img {
+    width: 30px;
+    height: 30px;
+    vertical-align: text-bottom;
+    margin-right: 0.4rem;
+}

@@ -188,10 +188,27 @@ public sealed class CachingCardSourceTests
 
         public DateOnly? ReleasedAt { get; init; }
 
+        public int RulingsCalls { get; private set; }
+
+        public int PrintingsCalls { get; private set; }
+
         public Task<Card> GetByNameAsync(string name, string? setCode, CancellationToken ct)
         {
             NameCalls++;
             return Task.FromResult(Make(name, setCode ?? "xxx"));
+        }
+
+        public Task<IReadOnlyList<CardRuling>> GetRulingsAsync(string scryfallId, CancellationToken ct)
+        {
+            RulingsCalls++;
+            return Task.FromResult<IReadOnlyList<CardRuling>>(
+                [new CardRuling("wotc", new DateOnly(2019, 8, 23), $"A ruling for {scryfallId}.")]);
+        }
+
+        public Task<IReadOnlyList<Card>> GetPrintingsAsync(string name, CancellationToken ct)
+        {
+            PrintingsCalls++;
+            return Task.FromResult<IReadOnlyList<Card>>([Make(name, "lea"), Make(name, "3ed")]);
         }
 
         public Task<Card> GetByIdAsync(string scryfallId, CancellationToken ct)
@@ -240,7 +257,13 @@ public sealed class CachingCardSourceTests
             [],
             null,
             null,
-            ReleasedAt);
+            ReleasedAt,
+            "",
+            null,
+            null,
+            null,
+            null,
+            false);
     }
 
     private sealed class FakeStore : ICardStore

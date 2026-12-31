@@ -6,7 +6,6 @@ import { Collection } from './pages/Collection.tsx'
 import { Collections } from './pages/Collections.tsx'
 import { Cards } from './pages/Cards.tsx'
 import { ConfirmEmail } from './pages/ConfirmEmail.tsx'
-import { Contact } from './pages/Contact.tsx'
 import { ForgotPassword } from './pages/ForgotPassword.tsx'
 import { Home } from './pages/Home.tsx'
 import { NotFound } from './pages/NotFound.tsx'
@@ -22,7 +21,6 @@ export function App() {
                 <Route path="cards" element={<Cards />} />
                 <Route path="cards/:id" element={<Card />} />
                 <Route path="about" element={<About />} />
-                <Route path="contact" element={<Contact />} />
                 <Route path="collections" element={<Collections />} />
                 <Route path="collections/:id" element={<Collection />} />
                 <Route path="sign-in" element={<SignIn />} />

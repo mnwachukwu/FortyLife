@@ -51,5 +51,12 @@ public sealed class CardTests
         [],
         null,
         tcgPlayerId,
-        null);
+        null,
+        "",
+        null,
+        null,
+        null,
+        "Christopher Rush",
+        // Black Lotus is the reserved list's most famous entry.
+        true);
 }

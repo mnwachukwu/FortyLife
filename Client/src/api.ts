@@ -166,6 +166,11 @@ export interface CardFace {
     oracleText: string
     colors: string[]
     images: CardImages | null
+    flavorText: string
+    power: string | null
+    toughness: string | null
+    loyalty: string | null
+    artist: string | null
 }
 
 export interface Card {
@@ -186,8 +191,34 @@ export interface Card {
     images: CardImages | null
     tcgPlayerId: number | null
     releasedAt: string | null
+    flavorText: string
+    power: string | null
+    toughness: string | null
+    loyalty: string | null
+    artist: string | null
+    /** Scryfall's reserved-list flag. */
+    reserved: boolean
     isDoubleFaced: boolean
     purchaseUri: string | null
+}
+
+/** Mirrors FortyLife.Cards.CardRuling. */
+export interface CardRuling {
+    /** "wotc" or "scryfall". */
+    source: string
+    publishedAt: string | null
+    comment: string
+}
+
+/** Mirrors FortyLife.Api.Controllers.CardPrinting. */
+export interface CardPrinting {
+    scryfallId: string
+    setCode: string
+    setName: string
+    collectorNumber: string
+    rarity: string
+    releasedAt: string | null
+    isCurrent: boolean
 }
 
 /** One page of results, carrying Scryfall's own total rather than the page's length. */
@@ -225,17 +256,6 @@ export const getCard = (id: string, signal?: AbortSignal): Promise<Card> =>
 
 export const getCardPrices = (id: string, signal?: AbortSignal): Promise<CardPrices> =>
     request<CardPrices>(`/cards/${encodeURIComponent(id)}/prices`, { signal })
-
-export interface ContactMessage {
-    name: string
-    email: string
-    subject: string
-    message: string
-    captchaToken: string | null
-}
-
-export const sendContactMessage = (message: ContactMessage): Promise<void> =>
-    send<void>('/contact', message)
 
 /*
  * Collections. ⚠ `description` is Markdown source, never HTML — it is rendered to elements by
@@ -360,3 +380,9 @@ export const saveCollectionCards = (
 /** Resolves a pasted list against Scryfall without writing anything. */
 export const importCardList = (rawList: string): Promise<ImportResult> =>
     send<ImportResult>('/collections/import', { rawList })
+
+export const getCardRulings = (id: string, signal?: AbortSignal): Promise<CardRuling[]> =>
+    request<CardRuling[]>(`/cards/${encodeURIComponent(id)}/rulings`, { signal })
+
+export const getCardPrintings = (id: string, signal?: AbortSignal): Promise<CardPrinting[]> =>
+    request<CardPrinting[]>(`/cards/${encodeURIComponent(id)}/printings`, { signal })

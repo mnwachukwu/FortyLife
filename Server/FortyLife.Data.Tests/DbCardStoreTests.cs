@@ -37,7 +37,13 @@ public sealed class DbCardStoreTests
         [],
         new CardImages("s", "n", "l", "a"),
         tcgPlayerId,
-        new DateOnly(2013, 11, 1));
+        new DateOnly(2013, 11, 1),
+        "A fish of few words.",
+        "2",
+        "2",
+        null,
+        "Rebecca Guay",
+        false);
 
     [Test]
     public async Task Round_trips_a_card_through_the_payload()

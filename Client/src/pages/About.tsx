@@ -1,4 +1,4 @@
-import { AIMS, LEAD, PENDING_AIMS, REPOSITORY, SCRYFALL_API } from '../content/about.ts'
+import { AIMS, ATTRIBUTIONS, LEAD, PENDING_AIMS, REPOSITORY, SCRYFALL_API } from '../content/about.ts'
 import type { Entry } from '../content/content.ts'
 
 function Aim({ aim }: { aim: Entry }) {
@@ -45,6 +45,20 @@ export function About() {
                 Card data comes from the <a href={SCRYFALL_API}>Scryfall API</a>, and the code is{' '}
                 <a href={REPOSITORY}>open source on GitHub</a>.
             </p>
+
+            <h2>Built on other people's work</h2>
+            <dl className="attributions">
+                {ATTRIBUTIONS.map((credit) => (
+                    <div key={credit.name}>
+                        <dt>
+                            <a href={credit.url} target="_blank" rel="noreferrer noopener">
+                                {credit.name}
+                            </a>
+                        </dt>
+                        <dd>{credit.note}</dd>
+                    </div>
+                ))}
+            </dl>
         </>
     )
 }
