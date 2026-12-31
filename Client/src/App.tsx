@@ -26,8 +26,6 @@ export function App() {
                 <Route path="collections" element={<Collections />} />
                 <Route path="collections/:id" element={<Collection />} />
 
-                {/* ⚠ Reachable, but deliberately not in the nav: the builder is the newest piece
-                    here and the rest of the site ships without waiting on it. */}
                 <Route path="decks" element={<Decks />} />
                 <Route path="decks/:id" element={<Deck />} />
                 <Route path="sign-in" element={<SignIn />} />

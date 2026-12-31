@@ -21,6 +21,7 @@ const NAV = [
     { to: '/cards', label: 'Cards' },
     { to: '/spoilers', label: 'Spoilers' },
     { to: '/collections', label: 'Collections' },
+    { to: '/decks', label: 'Decks' },
     { to: '/about', label: 'About' },
 ]
 

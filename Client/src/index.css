@@ -311,9 +311,11 @@ main {
     background: var(--surface);
 }
 
-/* ⚠ 52rem, not a number copied from another site: it is where this bar's link count stops fitting.
-   Below it the row becomes a block of text above the content rather than looking broken. */
-@media (max-width: 52rem) {
+/* ⚠ 58rem, not a number copied from another site: it is where this bar's contents stop fitting.
+   The bar carries five links, the theme toggle, and either "Sign in" and "Register" or the signed-in
+   address and "Sign out" — more than the six-link bars elsewhere in the fleet hold at 52rem. Below
+   this the row becomes a block of text above the content rather than looking broken. */
+@media (max-width: 58rem) {
     .nav-toggle {
         display: block;
     }
@@ -887,8 +889,8 @@ main {
     margin-right: 0.4rem;
 }
 
-/* The deck builder. One column with tabs on a phone, three columns from 52rem — the width the nav
-   collapses at, so the page has one breakpoint rather than two. */
+/* The deck builder. One column with tabs on a phone, three columns from 52rem — where the three
+   columns start to have room, which is below the width the nav collapses at. */
 .deck-tabs {
     display: flex;
     gap: 0.4rem;
@@ -916,11 +918,17 @@ main {
     gap: 1rem;
 }
 
-/* Only the chosen panel shows while the tabs are in charge. */
-.deck-builder[data-tab='cards'] .deck-panel:not(.deck-panel-cards),
-.deck-builder[data-tab='stats'] .deck-panel:not(.deck-panel-stats),
-.deck-builder[data-tab='details'] .deck-panel:not(.deck-panel-search) {
-    display: none;
+/* Only the chosen panel shows while the tabs are in charge — and only while they are. ⚠ Scoped to
+   the narrow width rather than overridden at the wide one: `:not()` carries its argument's
+   specificity, so these selectors are (0,4,0) and any `.deck-builder[data-tab] .deck-panel` override
+   is (0,3,0). A media query adds no specificity, so the override would lose and the desktop grid
+   would show one filled column beside two empty ones. */
+@media (max-width: 52rem) {
+    .deck-builder[data-tab='cards'] .deck-panel:not(.deck-panel-cards),
+    .deck-builder[data-tab='stats'] .deck-panel:not(.deck-panel-stats),
+    .deck-builder[data-tab='details'] .deck-panel:not(.deck-panel-search) {
+        display: none;
+    }
 }
 
 .deck-zone {
@@ -1126,10 +1134,5 @@ input.deck-count {
     .deck-builder {
         grid-template-columns: 1fr 1.2fr 1fr;
         align-items: start;
-    }
-
-    /* The tabs are gone, so every panel shows whatever data-tab says. */
-    .deck-builder[data-tab] .deck-panel {
-        display: block;
     }
 }
