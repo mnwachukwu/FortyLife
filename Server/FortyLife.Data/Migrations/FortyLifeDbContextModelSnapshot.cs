@@ -166,6 +166,108 @@ namespace FortyLife.Data.Migrations
                     b.ToTable("CollectionCards");
                 });
 
+            modelBuilder.Entity("FortyLife.Data.Deck", b =>
+                {
+                    b.Property<int>("DeckId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("DeckId"));
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(8000)
+                        .HasColumnType("varchar(8000)");
+
+                    b.Property<int>("Format")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsPrivate")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Views")
+                        .HasColumnType("int");
+
+                    b.HasKey("DeckId");
+
+                    b.HasIndex("IsPrivate", "UpdatedUtc");
+
+                    b.HasIndex("UserId", "UpdatedUtc");
+
+                    b.ToTable("Decks");
+                });
+
+            modelBuilder.Entity("FortyLife.Data.DeckCard", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AddedUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<double>("Cmc")
+                        .HasColumnType("double");
+
+                    b.Property<string>("Colors")
+                        .HasMaxLength(8)
+                        .HasColumnType("varchar(8)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DeckId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Foil")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("ScryfallId")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("SetCode")
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<string>("SetName")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("TypeLine")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int>("Zone")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeckId", "Zone");
+
+                    b.ToTable("DeckCards");
+                });
+
             modelBuilder.Entity("FortyLife.Data.RefreshTokenRecord", b =>
                 {
                     b.Property<long>("Id")
@@ -304,7 +406,34 @@ namespace FortyLife.Data.Migrations
                     b.Navigation("Collection");
                 });
 
+            modelBuilder.Entity("FortyLife.Data.Deck", b =>
+                {
+                    b.HasOne("FortyLife.Data.User", "User")
+                        .WithMany("Decks")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("FortyLife.Data.DeckCard", b =>
+                {
+                    b.HasOne("FortyLife.Data.Deck", "Deck")
+                        .WithMany("Cards")
+                        .HasForeignKey("DeckId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Deck");
+                });
+
             modelBuilder.Entity("FortyLife.Data.Collection", b =>
+                {
+                    b.Navigation("Cards");
+                });
+
+            modelBuilder.Entity("FortyLife.Data.Deck", b =>
                 {
                     b.Navigation("Cards");
                 });
@@ -312,6 +441,8 @@ namespace FortyLife.Data.Migrations
             modelBuilder.Entity("FortyLife.Data.User", b =>
                 {
                     b.Navigation("Collections");
+
+                    b.Navigation("Decks");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,0 +1,104 @@
+{
+  "//": "One fixture, two implementations. FortyLife.Application.Tests/SharedStatisticsFixtureTests.cs and the client's Jest suite both read this file and assert these exact numbers, so DeckAnalysis.Describe in C# and describeDeck in TypeScript cannot drift apart. Add a case here rather than to either suite alone.",
+  "cases": [
+    {
+      "name": "empty",
+      "cards": [],
+      "expected": {
+        "cardCount": 0,
+        "colors": { "white": 0, "blue": 0, "black": 0, "red": 0, "green": 0 },
+        "cardTypes": { "creature": 0, "artifact": 0, "enchantment": 0, "instant": 0, "sorcery": 0, "planeswalker": 0, "land": 0 },
+        "averageCmc": 0,
+        "curve": []
+      }
+    },
+    {
+      "name": "counts copies rather than lines",
+      "cards": [
+        { "count": 4, "colors": ["G"], "typeLine": "Creature — Bear", "cmc": 2 },
+        { "count": 1, "colors": [], "typeLine": "Land", "cmc": 0 }
+      ],
+      "expected": {
+        "cardCount": 5,
+        "colors": { "white": 0, "blue": 0, "black": 0, "red": 0, "green": 80 },
+        "cardTypes": { "creature": 80, "artifact": 0, "enchantment": 0, "instant": 0, "sorcery": 0, "planeswalker": 0, "land": 20 },
+        "averageCmc": 2,
+        "curve": [{ "cmc": 2, "count": 4 }]
+      }
+    },
+    {
+      "name": "a two-coloured card counts toward both",
+      "cards": [
+        { "count": 1, "colors": ["U", "R"], "typeLine": "Creature — Dragon", "cmc": 5 }
+      ],
+      "expected": {
+        "cardCount": 1,
+        "colors": { "white": 0, "blue": 100, "black": 0, "red": 100, "green": 0 },
+        "cardTypes": { "creature": 100, "artifact": 0, "enchantment": 0, "instant": 0, "sorcery": 0, "planeswalker": 0, "land": 0 },
+        "averageCmc": 5,
+        "curve": [{ "cmc": 5, "count": 1 }]
+      }
+    },
+    {
+      "//": "Lands are excluded from the average and the curve: counting their zero drags the average toward nothing and makes two decks with different spells look alike.",
+      "name": "lands are out of the average and the curve",
+      "cards": [
+        { "count": 24, "colors": [], "typeLine": "Basic Land — Mountain", "cmc": 0 },
+        { "count": 4, "colors": ["R"], "typeLine": "Instant", "cmc": 1 },
+        { "count": 4, "colors": ["R"], "typeLine": "Creature — Goblin", "cmc": 3 }
+      ],
+      "expected": {
+        "cardCount": 32,
+        "colors": { "white": 0, "blue": 0, "black": 0, "red": 25, "green": 0 },
+        "cardTypes": { "creature": 12.5, "artifact": 0, "enchantment": 0, "instant": 12.5, "sorcery": 0, "planeswalker": 0, "land": 75 },
+        "averageCmc": 2,
+        "curve": [{ "cmc": 1, "count": 4 }, { "cmc": 3, "count": 4 }]
+      }
+    },
+    {
+      "//": "An artifact creature counts under both types, so the shares can total over 100.",
+      "name": "a card of two types counts under both",
+      "cards": [
+        { "count": 2, "colors": [], "typeLine": "Artifact Creature — Construct", "cmc": 4 }
+      ],
+      "expected": {
+        "cardCount": 2,
+        "colors": { "white": 0, "blue": 0, "black": 0, "red": 0, "green": 0 },
+        "cardTypes": { "creature": 100, "artifact": 100, "enchantment": 0, "instant": 0, "sorcery": 0, "planeswalker": 0, "land": 0 },
+        "averageCmc": 4,
+        "curve": [{ "cmc": 4, "count": 2 }]
+      }
+    },
+    {
+      "//": "HALF VALUES ARE A TIE, AND THE TWO LANGUAGES BREAK IT DIFFERENTLY. C# Math.Round is half-to-even (0.5 -> 0, 2.5 -> 2); JavaScript Math.round is half-up (0.5 -> 1, 2.5 -> 3). C# is the reference, so the TypeScript port implements half-to-even itself and must not use Math.round. Half-mana costs are real: Un-set cards such as Little Girl cost {hw}.",
+      "name": "a half mana value breaks the tie toward even",
+      "cards": [
+        { "count": 1, "colors": ["W"], "typeLine": "Creature — Sheep", "cmc": 0.5 },
+        { "count": 1, "colors": ["W"], "typeLine": "Creature — Sheep", "cmc": 1.5 },
+        { "count": 1, "colors": ["W"], "typeLine": "Creature — Sheep", "cmc": 2.5 },
+        { "count": 1, "colors": ["W"], "typeLine": "Creature — Sheep", "cmc": 3.5 }
+      ],
+      "expected": {
+        "cardCount": 4,
+        "colors": { "white": 100, "blue": 0, "black": 0, "red": 0, "green": 0 },
+        "cardTypes": { "creature": 100, "artifact": 0, "enchantment": 0, "instant": 0, "sorcery": 0, "planeswalker": 0, "land": 0 },
+        "averageCmc": 2,
+        "curve": [{ "cmc": 0, "count": 1 }, { "cmc": 2, "count": 2 }, { "cmc": 4, "count": 1 }]
+      }
+    },
+    {
+      "//": "A deck of nothing but lands has no spells, so the average is zero rather than a division by zero.",
+      "name": "all lands",
+      "cards": [
+        { "count": 40, "colors": [], "typeLine": "Basic Land — Island", "cmc": 0 }
+      ],
+      "expected": {
+        "cardCount": 40,
+        "colors": { "white": 0, "blue": 0, "black": 0, "red": 0, "green": 0 },
+        "cardTypes": { "creature": 0, "artifact": 0, "enchantment": 0, "instant": 0, "sorcery": 0, "planeswalker": 0, "land": 100 },
+        "averageCmc": 0,
+        "curve": []
+      }
+    }
+  ]
+}

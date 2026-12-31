@@ -28,6 +28,10 @@ public sealed class FortyLifeDbContext(DbContextOptions<FortyLifeDbContext> opti
 
     public DbSet<CollectionCard> CollectionCards => Set<CollectionCard>();
 
+    public DbSet<Deck> Decks => Set<Deck>();
+
+    public DbSet<DeckCard> DeckCards => Set<DeckCard>();
+
     public DbSet<RefreshTokenRecord> RefreshTokens => Set<RefreshTokenRecord>();
 
     public DbSet<CachedCard> CachedCards => Set<CachedCard>();
@@ -92,6 +96,45 @@ public sealed class FortyLifeDbContext(DbContextOptions<FortyLifeDbContext> opti
 
             // No duplicate line, without a mutable key. NULLs are distinct, so unmatched cards coexist.
             card.HasIndex(c => new { c.CollectionId, c.ScryfallId, c.Foil }).IsUnique();
+        });
+
+        modelBuilder.Entity<Deck>(deck =>
+        {
+            deck.HasKey(d => d.DeckId);
+
+            deck.Property(d => d.Name).HasMaxLength(120).IsRequired();
+            deck.Property(d => d.Description).HasMaxLength(8000);
+            // Stored as the number, which is why both copies of the enum must agree on the values.
+            deck.Property(d => d.Format).HasConversion<int>();
+
+            deck.HasOne(d => d.User)
+                .WithMany(u => u.Decks)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            deck.HasIndex(d => new { d.UserId, d.UpdatedUtc });
+            deck.HasIndex(d => new { d.IsPrivate, d.UpdatedUtc });
+        });
+
+        modelBuilder.Entity<DeckCard>(card =>
+        {
+            card.HasKey(c => c.Id);
+
+            card.Property(c => c.Name).HasMaxLength(200).IsRequired();
+            card.Property(c => c.ScryfallId).HasMaxLength(64);
+            card.Property(c => c.SetCode).HasMaxLength(16);
+            card.Property(c => c.SetName).HasMaxLength(200);
+            card.Property(c => c.TypeLine).HasMaxLength(200);
+            // A WUBRG subset, so five characters is the most it can hold.
+            card.Property(c => c.Colors).HasMaxLength(8);
+            card.Property(c => c.Zone).HasConversion<int>();
+
+            card.HasOne(c => c.Deck)
+                .WithMany(d => d.Cards)
+                .HasForeignKey(c => c.DeckId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            card.HasIndex(c => new { c.DeckId, c.Zone });
         });
 
         modelBuilder.Entity<RefreshTokenRecord>(token =>

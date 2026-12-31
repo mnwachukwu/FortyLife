@@ -886,3 +886,250 @@ main {
     vertical-align: text-bottom;
     margin-right: 0.4rem;
 }
+
+/* The deck builder. One column with tabs on a phone, three columns from 52rem — the width the nav
+   collapses at, so the page has one breakpoint rather than two. */
+.deck-tabs {
+    display: flex;
+    gap: 0.4rem;
+    margin: 1rem 0 0.75rem;
+}
+
+.deck-tabs button {
+    flex: 1;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.deck-tabs button[aria-selected='true'] {
+    background: var(--primary);
+    border-color: var(--primary);
+}
+
+.deck-builder {
+    display: grid;
+    gap: 1rem;
+}
+
+/* Only the chosen panel shows while the tabs are in charge. */
+.deck-builder[data-tab='cards'] .deck-panel:not(.deck-panel-cards),
+.deck-builder[data-tab='stats'] .deck-panel:not(.deck-panel-stats),
+.deck-builder[data-tab='details'] .deck-panel:not(.deck-panel-search) {
+    display: none;
+}
+
+.deck-zone {
+    margin-bottom: 1rem;
+}
+
+.deck-zone h3 {
+    margin: 0 0 0.4rem;
+    font-size: 1rem;
+}
+
+.deck-cards,
+.deck-results {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.3rem;
+}
+
+.deck-cards li,
+.deck-results li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.deck-cards li[draggable='true'] {
+    cursor: grab;
+}
+
+.deck-card-name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.deck-count {
+    width: 3.2rem;
+    flex: none;
+    text-align: center;
+}
+
+input.deck-count {
+    padding: 0.2rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+}
+
+.deck-move,
+.deck-add-buttons button,
+.deck-remove {
+    padding: 0.2rem 0.4rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+}
+
+.deck-remove {
+    /* A square target rather than a text-width one, so the × is big enough to hit on a phone. */
+    width: 2rem;
+    height: 2rem;
+    line-height: 1;
+}
+
+.deck-remove:hover {
+    background: var(--danger);
+}
+
+.deck-add-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.deck-save {
+    margin: 0 0 0.75rem;
+}
+
+.deck-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.deck-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.deck-stats h4 {
+    margin: 1rem 0 0.4rem;
+    font-size: 0.9375rem;
+}
+
+.deck-shares {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.3rem;
+}
+
+.deck-shares li {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr 3.5rem;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.deck-share-label {
+    font-size: 0.8125rem;
+}
+
+.deck-bar {
+    height: 0.5rem;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    overflow: hidden;
+}
+
+.deck-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--link);
+}
+
+/* The curve is columns of a fixed height with bars growing from the bottom, so a tall bar and a
+   short one are read against the same baseline. */
+.deck-curve {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 0.3rem;
+    height: 8rem;
+}
+
+.deck-curve li {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    height: 100%;
+    gap: 0.2rem;
+}
+
+.deck-curve-bar {
+    width: 100%;
+    min-height: 2px;
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: var(--link);
+}
+
+.deck-curve-count,
+.deck-curve-cmc {
+    font-size: 0.75rem;
+    color: var(--muted);
+}
+
+.deck-curve-cmc {
+    font-weight: 700;
+    color: var(--text);
+}
+
+.deck-violations {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.3rem;
+}
+
+.deck-violations li {
+    padding: 0.35rem 0.5rem;
+    border-left: 3px solid var(--danger);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    background: var(--surface);
+    font-size: 0.875rem;
+}
+
+@media (min-width: 52rem) {
+    .deck-tabs {
+        display: none;
+    }
+
+    .deck-builder {
+        grid-template-columns: 1fr 1.2fr 1fr;
+        align-items: start;
+    }
+
+    /* The tabs are gone, so every panel shows whatever data-tab says. */
+    .deck-builder[data-tab] .deck-panel {
+        display: block;
+    }
+}

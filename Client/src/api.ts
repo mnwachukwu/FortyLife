@@ -386,3 +386,109 @@ export const getCardRulings = (id: string, signal?: AbortSignal): Promise<CardRu
 
 export const getCardPrintings = (id: string, signal?: AbortSignal): Promise<CardPrinting[]> =>
     request<CardPrinting[]>(`/cards/${encodeURIComponent(id)}/printings`, { signal })
+
+export interface DeckSummary {
+    id: number
+    name: string
+    format: number
+    isPrivate: boolean
+    /** Main deck plus command zone. The maybeboard is never counted. */
+    size: number
+    views: number
+    createdUtc: string
+    updatedUtc: string
+}
+
+export interface DeckCardView {
+    id: number
+    /** FortyLife.Data.DeckZone — see DeckZone in components/deck.ts. */
+    zone: number
+    scryfallId: string | null
+    name: string
+    setCode: string | null
+    setName: string | null
+    foil: boolean
+    count: number
+    typeLine: string | null
+    cmc: number
+    colors: string | null
+}
+
+export interface DeckView {
+    id: number
+    name: string
+    description: string | null
+    format: number
+    isPrivate: boolean
+    /** Whether the caller owns it, so the page knows to offer editing. */
+    mine: boolean
+    ownerDisplayName: string | null
+    views: number
+    createdUtc: string
+    updatedUtc: string
+    cards: DeckCardView[]
+}
+
+export interface DeckInput {
+    name: string
+    description: string | null
+    format: number
+    isPrivate: boolean
+}
+
+export type DeckCardInput = Omit<DeckCardView, 'id'>
+
+export interface DeckViolation {
+    /** Empty where the violation is the deck's rather than one card's. */
+    cardName: string
+    reason: string
+}
+
+export interface DeckLegality {
+    isLegal: boolean
+    format: string
+    violations: DeckViolation[]
+}
+
+/** Mirrors FortyLife.Application.FormatRules. */
+export interface DeckFormatRules {
+    value: number
+    name: string
+    minimumSize: number
+    /** Set where the deck must be exactly this size rather than at least it. */
+    exactSize: number | null
+    copyLimit: number
+    sideboardLimit: number
+    hasCommander: boolean
+}
+
+export const listDecks = (): Promise<DeckSummary[]> => request<DeckSummary[]>('/decks')
+
+export const getDeck = (id: number, signal?: AbortSignal): Promise<DeckView> =>
+    request<DeckView>(`/decks/${id}`, { signal })
+
+export const createDeck = (input: DeckInput): Promise<DeckSummary> =>
+    send<DeckSummary>('/decks', input)
+
+export const updateDeck = (id: number, input: DeckInput): Promise<DeckSummary> =>
+    request<DeckSummary>(`/decks/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+    })
+
+export const deleteDeck = (id: number): Promise<void> =>
+    request<void>(`/decks/${id}`, { method: 'DELETE' })
+
+export const saveDeckCards = (id: number, cards: DeckCardInput[]): Promise<DeckView> =>
+    request<DeckView>(`/decks/${id}/cards`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cards }),
+    })
+
+export const getDeckLegality = (id: number, signal?: AbortSignal): Promise<DeckLegality> =>
+    request<DeckLegality>(`/decks/${id}/legality`, { signal })
+
+export const getDeckFormats = (signal?: AbortSignal): Promise<DeckFormatRules[]> =>
+    request<DeckFormatRules[]>('/deck-formats', { signal })
