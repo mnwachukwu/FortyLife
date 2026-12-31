@@ -1,5 +1,6 @@
 using System.Reflection;
 using FortyLife.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -9,6 +10,7 @@ namespace FortyLife.Api.Controllers;
 
 [ApiController]
 [Route("health")]
+[AllowAnonymous]
 public sealed class HealthController(
     FortyLifeDbContext database,
     IOptions<PluperfectMailOptions> mail,

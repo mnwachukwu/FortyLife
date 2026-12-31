@@ -33,6 +33,7 @@
 
   <ItemGroup Label="ASP.NET Core (matches the shared framework)">
     <PackageVersion Include="Microsoft.Extensions.Hosting.Systemd" Version="$(AspNetCoreVersion)" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="$(AspNetCoreVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Http" Version="$(AspNetCoreVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="$(AspNetCoreVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="$(AspNetCoreVersion)" />

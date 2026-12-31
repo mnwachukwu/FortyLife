@@ -29,13 +29,17 @@ public interface IPasswordHasher
 {
     string Hash(string password);
 
-    bool Verify(string password, string stored);
+    /// <summary>
+    /// Whether the password matches. <paramref name="stored"/> is nullable because an unknown
+    /// address has no hash, and that case still costs a derivation.
+    /// </summary>
+    bool Verify(string password, string? stored);
 
     /// <summary>
     /// True when <paramref name="stored"/> was made with weaker settings than the current ones, so
     /// the caller can re-hash during a login that already has the plaintext.
     /// </summary>
-    bool NeedsRehash(string stored);
+    bool NeedsRehash(string? stored);
 }
 
 /// <summary>
@@ -49,6 +53,9 @@ public sealed class PasswordHasher(PasswordHashingOptions options) : IPasswordHa
     {
     }
 
+    /// <summary>A salt for the decoy derivation, so an absent hash costs what a real one does.</summary>
+    private readonly byte[] _decoySalt = RandomNumberGenerator.GetBytes(16);
+
     public string Hash(string password)
     {
         ArgumentNullException.ThrowIfNull(password);
@@ -61,12 +68,17 @@ public sealed class PasswordHasher(PasswordHashingOptions options) : IPasswordHa
             $"$argon2id$v=19$m={options.MemoryKib},t={options.Iterations},p={options.Parallelism}${Encode(salt)}${Encode(hash)}");
     }
 
-    public bool Verify(string password, string stored)
+    public bool Verify(string password, string? stored)
     {
         ArgumentNullException.ThrowIfNull(password);
 
         if (!TryParse(stored, out var parsed))
         {
+            // ⚠ Derive anyway. Returning here makes an unknown address answer in under a
+            // millisecond where a wrong password takes the full cost, which is enough to tell
+            // which addresses have accounts.
+            _ = Derive(password, _decoySalt, options.MemoryKib, options.Iterations, options.Parallelism, options.HashBytes);
+
             return false;
         }
 
@@ -81,7 +93,7 @@ public sealed class PasswordHasher(PasswordHashingOptions options) : IPasswordHa
         return CryptographicOperations.FixedTimeEquals(computed, parsed.Hash);
     }
 
-    public bool NeedsRehash(string stored) =>
+    public bool NeedsRehash(string? stored) =>
         !TryParse(stored, out var parsed)
         || parsed.MemoryKib < options.MemoryKib
         || parsed.Iterations < options.Iterations

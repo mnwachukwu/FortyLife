@@ -1,12 +1,17 @@
 using System.Net;
 using System.Text.Json.Serialization;
+using FortyLife.Api.Auth;
 using FortyLife.Api.Configuration;
 using FortyLife.Api.Infrastructure;
 using FortyLife.Application;
 using FortyLife.Cards;
 using FortyLife.Data;
 using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 using Microsoft.Extensions.Options;
 using Pluperfect.HCaptcha;
 using Pluperfect.Jwt;
@@ -15,6 +20,10 @@ using Pluperfect.Mail;
 const string CorsPolicy = "FortyLife";
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Development serves plain http, so its cookies drop the __Host- prefix and the Secure flag. The
+// session cookies, the antiforgery cookie, and AddPluperfectJwt all take this same answer.
+var secureOrigin = !builder.Environment.IsDevelopment();
 
 // A no-op off systemd. Without it, Type=notify in the unit times out and restart-loops the service.
 builder.Host.UseSystemd();
@@ -79,7 +88,7 @@ builder.Services.AddPluperfectHCaptcha(builder.Configuration, builder.Environmen
 builder.Services.AddPluperfectJwt(
     builder.Configuration,
     allowDevelopmentKey: builder.Environment.IsDevelopment(),
-    secureOrigin: !builder.Environment.IsDevelopment());
+    secureOrigin: secureOrigin);
 
 // The library ships no store: the read, revoke and insert of a rotation have to be one transaction
 // against this application's own context.
@@ -91,11 +100,64 @@ builder.Services.AddOptions<PasswordHashingOptions>()
 builder.Services.AddSingleton<IPasswordHasher>(provider =>
     new PasswordHasher(provider.GetRequiredService<IOptions<PasswordHashingOptions>>().Value));
 
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<Sessions>();
+builder.Services.AddScoped<SignInService>();
+
+builder.Services.AddOptions<AuthOptions>()
+    .Bind(builder.Configuration.GetSection(AuthOptions.Section))
+    .ValidateOnStart();
+
+// Cookie-to-header: the cookie stays HttpOnly and the request token is handed to the client by
+// /auth/csrf, to be echoed as X-CSRF-TOKEN. A token the page could read from a cookie would protect
+// nothing, since anything that can read a cookie can also send it.
+builder.Services.AddAntiforgery(antiforgery =>
+{
+    antiforgery.HeaderName = "X-CSRF-TOKEN";
+    antiforgery.Cookie.Name = (secureOrigin ? CookieTransport.HostPrefix : string.Empty) + "flsrf";
+    antiforgery.Cookie.HttpOnly = true;
+    antiforgery.Cookie.SecurePolicy = secureOrigin ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+    antiforgery.Cookie.SameSite = SameSiteMode.Lax;
+});
+
+// One source of truth with the CORS policy: an origin allowed to make a state-changing request is
+// an origin the browser was told it could call from.
+builder.Services.AddSingleton(provider =>
+    new AllowedOriginRegistry(provider.GetRequiredService<IOptions<CorsSettings>>().Value.AllowedOrigins));
+builder.Services.AddScoped<OriginFilter>();
+builder.Services.AddScoped(provider =>
+    new AntiforgeryFilter(provider.GetRequiredService<IAntiforgery>(), "/auth/csrf"));
+
+// Per-IP, because the lockout counters on the user row only throttle accounts that exist. Without
+// this an attacker sweeps guessed addresses for free.
+builder.Services.AddRateLimiter(limiter =>
+{
+    limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    limiter.AddPolicy(RateLimitPolicies.Auth, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+});
+
+// Deny by default: a route is open to anyone only with [AllowAnonymous], as the card, price, and
+// health routes are.
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ScryfallExceptionHandler>();
 builder.Services.AddExceptionHandler<TcgPlayerExceptionHandler>();
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(mvc =>
+    {
+        mvc.Filters.AddService<AntiforgeryFilter>();
+        mvc.Filters.AddService<OriginFilter>();
+    })
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -113,9 +175,13 @@ app.UseForwardedHeaders();
 
 // Before authentication: a rejected preflight must still carry CORS headers.
 app.UseCors(CorsPolicy);
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
 
 app.Run();
+
+/// <summary>Named so the test host can boot the real application.</summary>
+public partial class Program;

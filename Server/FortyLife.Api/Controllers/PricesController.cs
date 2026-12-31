@@ -1,10 +1,12 @@
 using FortyLife.Cards;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FortyLife.Api.Controllers;
 
 [ApiController]
 [Route("prices")]
+[AllowAnonymous]
 public sealed class PricesController(IPriceSource prices) : ControllerBase
 {
     /// <summary>

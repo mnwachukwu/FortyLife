@@ -1,11 +1,13 @@
 using System.ComponentModel.DataAnnotations;
 using FortyLife.Cards;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FortyLife.Api.Controllers;
 
 [ApiController]
 [Route("cards")]
+[AllowAnonymous]
 public sealed class CardsController(ICardSource cards, IPriceSource prices) : ControllerBase
 {
     [HttpGet("named")]
