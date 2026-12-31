@@ -1,0 +1,74 @@
+# What serves the Forty Life site.
+#
+# Kept here rather than only on the machine, so the rules a browser is held to are readable beside
+# the code they apply to, and so rebuilding the box is a copy rather than an act of memory.
+#
+# ⚠ This is a fragment, not a Caddyfile. The box serves several sites, so /etc/caddy/Caddyfile is an
+# index that ends with `import sites/*.caddy` and each project owns exactly one file under
+# /etc/caddy/sites/. Installing this over /etc/caddy/Caddyfile would delete every other site on the
+# machine — which is why this file is named for its hostname rather than being called Caddyfile.
+#
+# Install with:
+#     sudo install -m 644 forty.life.caddy /etc/caddy/sites/forty.life.caddy
+#     sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+#     sudo systemctl reload caddy
+#
+# ⚠ INSTALL THIS BEFORE MOVING THE APEX A RECORD, NOT AFTER.
+#
+# forty.life points at the old host until the deploy is verified. Caddy asks Let's Encrypt for a
+# certificate the first time it loads a hostname, and that request only succeeds once the name
+# resolves here — so the order is: install this, deploy the files, move the A record, wait for both
+# nameservers to agree, then reload Caddy to trigger issuance immediately rather than waiting out
+# its backoff.
+
+forty.life {
+	root * /var/www/forty.life
+
+	encode zstd gzip
+
+	# The bundler writes content-addressed names under /assets — a name changes whenever its contents
+	# do, so a cached copy is never a stale copy and may be kept indefinitely. ⚠ This is also where
+	# the mana and keyrune font files land, which are the largest things the site serves: roughly
+	# 2 MB of woff2, eot, and svg across the two families.
+	@versioned path /assets/*
+
+	# Everything else: the page, the brand image, the favicon, and every route that is served the
+	# page. A browser holding an old page and a new bundle is the failure this prevents.
+	@unversioned {
+		not path /assets/*
+	}
+
+	header @versioned Cache-Control "public, max-age=31536000, immutable"
+	header @unversioned Cache-Control "no-cache"
+
+	header {
+		# The one thing a meta tag cannot say, which is why the page's own head leaves it out rather
+		# than writing a line that would be skipped over.
+		Content-Security-Policy "frame-ancestors 'self'"
+
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+		# Nothing is owed to a reader about what serves them.
+		-Server
+	}
+
+	# ⚠ A stricter Content-Security-Policy needs hCaptcha's origins and Scryfall's image host before
+	# it can be turned on: script-src, frame-src, style-src and connect-src all have to permit
+	# https://hcaptcha.com and https://*.hcaptcha.com, connect-src also needs https://api.forty.life,
+	# and img-src needs https://cards.scryfall.io — every card image on the site comes from there.
+	# Registration and every card page stop working without them, so this is left at frame-ancestors
+	# rather than shipped half-configured.
+
+	# A single-page app: a path that is not a file on disk is the page. This is what makes a deep link
+	# resolve on a refresh rather than 404.
+	#
+	# ⚠ This answers *anything* not on disk with the page. If this site ever publishes a robots.txt or
+	# a sitemap, confirm after deploying that it is served as itself:
+	#     curl -sI https://forty.life/robots.txt | head -3
+	# A content-type of text/html means the fallback swallowed it, and the usual cause is that the
+	# file was never deployed. A file that exists wins over try_files.
+	try_files {path} /index.html
+	file_server
+}

@@ -1,6 +1,9 @@
 # Forty Life
 *A Commander-tuned Magic: The Gathering Collection App*
 
+[![Client](https://github.com/mnwachukwu/FortyLife/actions/workflows/client.yml/badge.svg)](https://github.com/mnwachukwu/FortyLife/actions/workflows/client.yml)
+[![API](https://github.com/mnwachukwu/FortyLife/actions/workflows/api.yml/badge.svg)](https://github.com/mnwachukwu/FortyLife/actions/workflows/api.yml)
+
 [Visit the website!](https://forty.life/) - Latest "stable" version of the site; based off the `main` brach's tagged releases.
 
 Copyright &copy; [Studio TM14](https://tm14.net/)

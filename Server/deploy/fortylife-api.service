@@ -1,0 +1,151 @@
+# The Forty Life API, run by systemd behind Caddy.
+#
+#     sudo install -m 644 fortylife-api.service /etc/systemd/system/fortylife-api.service
+#     sudo systemctl daemon-reload
+#     sudo systemctl enable fortylife-api
+#     systemctl status fortylife-api ; journalctl -u fortylife-api -n 50
+#
+# ⚠ `enable`, not `enable --now`. /srv/fortylife-api/current does not exist until the first deploy
+# creates it, so starting before then fails at CHDIR and tells you nothing useful. CI has permission
+# to restart this unit but not to enable it, so the enable above is a one-time manual step.
+#
+# Two things have to exist on the box before it will start, and neither is in this repository:
+#
+#   1. /etc/fortylife-api/env - root-owned, 0600, holding four keys. Matt writes it:
+#
+#          ConnectionStrings__FortyLife=...  the MySQL connection string, password included
+#          Jwt__SigningKey=...               at least 32 bytes of base64; the API refuses a short one
+#          Mail__ServerToken=...             the Forty Life Postmark server token
+#          HCaptcha__SecretKey=...           the account-wide hCaptcha secret
+#
+#      A double underscore is the separator .NET maps to a colon; a single one fails silently.
+#      Nothing else goes in here: Cors:AllowedOrigins, Mail:From, Jwt:Issuer and Site:ClientBaseUrl
+#      are not secrets and live in appsettings.json where they can be reviewed.
+#
+#      ⚠ TcgPlayer:PublicKey and :PrivateKey are deliberately absent. The resolver falls back to a
+#      bare product URL without them, which is what the site ships with until the pair is reissued.
+#
+#   2. A published release under /srv/fortylife-api/releases/, owned by deploy-fortylife-api, with
+#      /srv/fortylife-api/current pointing at it.
+#
+#      ⚠ deploy-fortylife-api, not deploy-fortylife. The client box has deploy-fortylife, which owns
+#      /var/www/forty.life and reaches nothing here. Two boxes, two accounts, two keys: a credential
+#      able to write both halves of one site would make a leak of either total.
+
+[Unit]
+Description=Forty Life API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Program.cs calls UseSystemd(), so the host signals readiness and `systemctl restart` blocks until
+# the socket is actually accepting. Without that call this is a five-second timeout and a restart
+# loop, and a deploy's health check races a service that has not finished starting.
+Type=notify
+
+# Its own identity. Sharing one account across the APIs on this box would let a single compromised
+# service read every other one's secrets and overwrite their binaries.
+User=fortylife-api
+
+# Group caddy, so the runtime directory below is reachable by the reverse proxy and by nothing else.
+# This is the whole access control on the socket.
+Group=caddy
+
+# ⚠ WITHOUT THIS THE SERVICE CANNOT READ ITS OWN FILES.
+#
+# Group= sets the primary GID and replaces it — systemd does not carry the user's own group along as
+# a supplementary one. So with Group=caddy alone the process runs as uid fortylife-api, gid caddy,
+# and no supplementary groups at all.
+#
+# /srv/fortylife-api is 0750 owned deploy-fortylife-api:fortylife-api, which makes the process
+# neither its owner nor in its group. systemd then fails before the binary runs, at CHDIR, with
+# `status=200/CHDIR` and "Changing to the requested working directory failed: Permission denied" —
+# which reads like a missing directory rather than a group problem.
+SupplementaryGroups=fortylife-api
+
+# systemd creates /run/fortylife-api on start and removes it on stop, with the ownership and mode
+# below. Kestrel puts its socket inside it.
+RuntimeDirectory=fortylife-api
+RuntimeDirectoryMode=0750
+
+# 🔴 WITHOUT THESE TWO LINES EVERY CONFIRMATION AND RESET LINK BREAKS ON RESTART.
+#
+# AccountTokens mints those links with IDataProtectionProvider. With no key ring configured, ASP.NET
+# puts the keys under $HOME/.aspnet/DataProtection-Keys and generates a fresh set whenever that
+# directory is empty — so a restart invalidates every outstanding link, drops every session, and
+# breaks the antiforgery token the client is holding.
+#
+# ⚠ It warns and carries on rather than failing, so the symptom is "all my links are invalid" beside
+# a green health check and a clean log.
+#
+# StateDirectory gives systemd a persistent /var/lib/fortylife-api, created with the right ownership
+# and kept across restarts, reboots, and deploys. HOME is what points Data Protection at it: a system
+# account has no home directory of its own, so without this the keys land somewhere transient.
+#
+# ⚠ Both lines, not one. StateDirectory alone creates a directory nothing writes to, and HOME alone
+# names a directory that ProtectSystem=strict below makes read-only.
+StateDirectory=fortylife-api
+Environment=HOME=/var/lib/fortylife-api
+
+# ⚠ WITHOUT THIS CADDY CANNOT OPEN THE SOCKET.
+#
+# Kestrel creates the socket with 0777 masked by the process umask, and systemd's default is 0022 —
+# giving 0755, where the group has r-x. Connecting to a Unix socket requires *write* permission, so
+# Caddy finds the socket, is refused, and answers 502.
+#
+# 0007 yields 0770: the caddy group can connect, and everyone else still cannot. The failure this
+# prevents reads as `dial unix /run/fortylife-api/kestrel.sock: connect: permission denied`, which
+# is distinct from `no such file or directory` — the latter means the service is not running at all.
+UMask=0007
+
+# `current` is a symlink to one directory under /srv/fortylife-api/releases/. A deploy writes a new
+# release beside the live one and swaps the symlink, so the running process is never a directory
+# being written into — and the previous release stays on disk to roll back to.
+#
+# systemd resolves the symlink when the unit starts, so a swap takes effect on restart and not
+# before. Swap, then restart: the reverse order runs the old binary against the new files.
+WorkingDirectory=/srv/fortylife-api/current
+ExecStart=/srv/fortylife-api/current/FortyLife.Api
+
+# Where Kestrel listens. A socket, not a port - see the Caddy fragment for why.
+Environment=ASPNETCORE_URLS=http://unix:/run/fortylife-api/kestrel.sock
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=DOTNET_PRINT_TELEMETRY_MESSAGE=false
+
+# Secrets are read by systemd as root before privileges are dropped, so the file stays root-owned
+# 0600 and the service itself never has permission to read it. Never use Environment= for a secret:
+# the unit is world-readable and `systemctl show` prints it.
+EnvironmentFile=/etc/fortylife-api/env
+
+Restart=on-failure
+RestartSec=5
+
+# Logs go to stdout and journald keeps them: journalctl -u fortylife-api
+StandardOutput=journal
+StandardError=journal
+
+# Hardening. The service reads its own directory and talks to the network; it needs nothing else.
+#
+# ⚠ ProtectSystem=strict makes /var read-only, which would defeat StateDirectory above — systemd
+# exempts the StateDirectory it created, and nothing else under /var. Do not replace that directive
+# with a hand-written path.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=false
+
+# AF_UNIX for the Kestrel socket, AF_INET and AF_INET6 for MySQL on loopback and for Scryfall and
+# Postmark over HTTPS.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

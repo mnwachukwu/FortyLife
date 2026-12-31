@@ -1,0 +1,291 @@
+# forty.life — client
+#
+# The React client: built and checked on every push, deployed to clientbox on a
+# tag. The API half is api.yml - it builds separately, deploys to a different box
+# with a different key, and neither half can touch the other's.
+#
+# ⚠ DEPENDS ON SIBLING REPOSITORIES.
+#
+# Pluperfect.hCaptcha and Pluperfect.Jwt are consumed by relative path rather
+# than as packages: npm file: dependencies. Those paths resolve only when the
+# repositories sit beside each other, so this workflow checks *itself* out into a
+# subdirectory and the siblings alongside - rather than the default, which puts
+# this repository at the root and leaves nowhere for a sibling to go.
+#
+# ⚠ The file: paths count two .. from Client, so `path: FortyLife` puts the
+# siblings' parent at the workspace root, which is where the checkouts below
+# land. The API half counts three from one level deeper and reaches the same
+# place; both halves therefore nest by exactly one.
+#
+# Neither sibling names a `ref:`, so every build is against its default branch.
+#
+#   client — client.pluperfect.dev  /var/www/forty.life  CLIENT_DEPLOY_KEY
+
+name: Client
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# ⚠ THE ACTION MAJORS BELOW ARE NOT UNIFORM, AND THAT IS NOT A MISTAKE.
+#
+# Actions cross majors on their own schedules, so a number that exists for one
+# does not exist for another. upload-artifact's current major is v7 while
+# download-artifact's is v8, and setting upload to v8 so the pair "matches"
+# fails the run at "Prepare all required actions":
+#
+#   Error: Unable to resolve action `actions/upload-artifact@v8`
+#
+# ⚠ That resolution happens before any `if:` is evaluated, so a step gated on a
+# tag still breaks every push and pull request in the repository.
+#
+# Every version here is the current major for its own action, and every one is
+# already running green elsewhere in this fleet. Confirm before changing one, and
+# change one at a time:
+#
+#   curl -s https://api.github.com/repos/actions/upload-artifact/releases/latest | grep tag_name
+
+env:
+  # ⚠ Pinned host key, not ssh-keyscan.
+  #
+  # Scanning on every run is trust-on-first-use every run: a substituted host key
+  # would be accepted silently and the deploy would hand a private key and a
+  # release to whatever answered. This is a public key, read from
+  # /etc/ssh/ssh_host_ed25519_key.pub over an already-authenticated session, so
+  # committing it is safe and pinning it is strictly better.
+  #
+  # ⚠ This is the same line Pluperfect.dev's client.yml carries, because it is
+  # the same machine. The site deploys over the box's own canonical name rather
+  # than forty.life, so the already-verified key is reused rather than a second
+  # entry being written for the same host under a different name.
+  #
+  # If the box is rebuilt its host key changes and the deploy fails closed. That
+  # is the correct outcome — replace the line deliberately, having checked the
+  # new key from the provider's console.
+  CLIENT_HOST_KEY: client.pluperfect.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOKzGACCxunMwNgsON9U16mcoYn/hrvNccwoSWvNduCk
+
+jobs:
+
+  client:
+    name: Client
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: FortyLife
+
+      - uses: actions/checkout@v7
+        with:
+          repository: mnwachukwu/Pluperfect.hCaptcha
+          path: Pluperfect.hCaptcha
+
+      - uses: actions/checkout@v7
+        with:
+          repository: mnwachukwu/Pluperfect.Jwt
+          path: Pluperfect.Jwt
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠ THE SIBLINGS HAVE TO BE BUILT FIRST.
+      #
+      # Each package resolves its exports to client/dist, and dist/ is
+      # git-ignored — a checkout of either repository does not contain it.
+      # Without these steps the install below succeeds and the build then fails
+      # on an import that cannot be resolved.
+      - name: Build the shared captcha package
+        working-directory: Pluperfect.hCaptcha/client
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build the shared auth package
+        working-directory: Pluperfect.Jwt/client
+        run: |
+          npm ci
+          npm run build
+
+      # npm ci reproduces package-lock.json exactly, including the recorded
+      # relative paths file:../../Pluperfect.hCaptcha/client and
+      # file:../../Pluperfect.Jwt/client. Those resolve only because of the
+      # checkout layout above; a different shape fails here rather than silently
+      # installing something else.
+      - name: Install
+        working-directory: FortyLife/Client
+        run: npm ci
+
+      # npm run build is `tsc -b && vite build`, so this is the typecheck as well
+      # as the bundle.
+      #
+      # ⚠ `tsc -b`, not plain `tsc`. The root tsconfig.json is solution-style —
+      # "files": [] with two references — so a bare `tsc --noEmit` type-checks
+      # zero files and exits 0 whatever is wrong. Proved 31 Dec 2026 by planting
+      # a type error: plain tsc passed and `tsc -b` reported it.
+      - name: Typecheck and build
+        working-directory: FortyLife/Client
+        run: npm run build
+
+      - name: Lint
+        working-directory: FortyLife/Client
+        run: npm run lint
+
+      # A second copy of React is the failure mode of a symlinked dependency, and
+      # it does not show up at build time — it throws "Invalid hook call" in the
+      # browser. resolve.dedupe in vite.config.ts prevents it; this asserts the
+      # prevention still works rather than trusting the configuration.
+      - name: Check only one React resolved
+        working-directory: FortyLife/Client
+        run: |
+          set -euo pipefail
+          count=$(find node_modules -type d -name react -path '*node_modules/react' | wc -l)
+          echo "react copies: $count"
+          test "$count" -eq 1 || { echo "more than one React resolved; hooks will throw at runtime"; exit 1; }
+
+      # Stamped into the bundle so the deploy can prove the site is serving this
+      # run rather than whatever was already there. A wrong path, a stale cache
+      # in front, or a deploy that wrote somewhere else all report success
+      # without it.
+      #
+      # Tag-gated, because only a tag deploys: a branch push pays nothing for an
+      # artifact nothing will collect.
+      - name: Stamp the build
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: FortyLife/Client
+        run: |
+          set -euo pipefail
+          printf '{ "site": "%s", "ref": "%s", "built": "%s" }\n' \
+            "$GITHUB_SHA" "$GITHUB_REF_NAME" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > dist/build.json
+          cat dist/build.json
+
+      - name: Keep the build for the deploy job
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: client
+          path: FortyLife/Client/dist
+          retention-days: 7
+
+
+  # --------------------------------------------------------------------------
+  # Deploys. Tags only.
+  #
+  # A push to main builds and checks; it does not touch the live site.
+  # Deploying is a deliberate act with a version attached, which is also what
+  # makes "what is on the box right now" answerable.
+  # --------------------------------------------------------------------------
+
+  deploy-client:
+    name: Deploy client
+    needs: client
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    # One at a time. Two rsyncs with --delete into the same directory would
+    # interleave, which is worse than untidy.
+    concurrency:
+      group: deploy-fortylife-client
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: FortyLife
+
+      # The build the client job already checked. After the checkout, which
+      # cleans the workspace and would otherwise delete it.
+      - name: Take the build that was checked
+        uses: actions/download-artifact@v8
+        with:
+          name: client
+          path: FortyLife/Client/dist
+
+      # ⚠ The captcha site key is public — it appears in the page source — so it
+      # belongs in .env.production and not in a secret. What this guards is
+      # shipping the placeholder: a build with REPLACE_ME renders a widget that
+      # can never issue a token, and registration fails for every visitor while
+      # looking entirely normal in CI.
+      - name: Check the captcha site key is real
+        working-directory: FortyLife/Client
+        run: |
+          set -euo pipefail
+          key=$(grep '^VITE_HCAPTCHA_SITE_KEY=' .env.production | cut -d= -f2-)
+          test -n "$key" || { echo ".env.production has no VITE_HCAPTCHA_SITE_KEY"; exit 1; }
+          test "$key" != "REPLACE_ME" || { echo "VITE_HCAPTCHA_SITE_KEY is still REPLACE_ME; registration would be dead on arrival"; exit 1; }
+          echo "site key is set"
+
+      - name: Authorize against the client box
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${{ secrets.CLIENT_DEPLOY_KEY }}" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$CLIENT_HOST_KEY" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      # ⚠ CI DOES NOT INSTALL THIS FRAGMENT. It is installed by hand, so the
+      # running configuration and the repository copy drift in silence, and the
+      # first symptom is an outage or a rebuild that restores a stale file.
+      #
+      # This diffs them and stops. It copies neither direction: a mismatch is a
+      # question about which side is right, and answering it automatically is how
+      # a box that was fixed by hand gets overwritten from the repository.
+      #
+      # /etc/caddy and /etc/caddy/sites are 0755 with 0644 fragments, so the
+      # deploy account reads them with no privilege and no sudoers grant. One
+      # connection, because ufw limits port 22 to six in thirty seconds.
+      - name: Check the installed Caddy fragment matches this repository
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes deploy-fortylife@client.pluperfect.dev 'cat /etc/caddy/sites/forty.life.caddy' > "$RUNNER_TEMP/installed.caddy"
+          if diff -u FortyLife/Client/deploy/forty.life.caddy "$RUNNER_TEMP/installed.caddy"; then
+            echo "the installed fragment matches this repository"
+          else
+            echo
+            echo "The fragment Caddy is serving differs from FortyLife/Client/deploy/forty.life.caddy."
+            echo "Above, '-' is this repository and '+' is the box. Neither is automatically"
+            echo "right: reinstalling this repository's copy over a box that was fixed by"
+            echo "hand puts back whatever it was fixed for."
+            exit 1
+          fi
+
+      # ⚠ The trailing slash on the source is load-bearing. `dist/` copies the
+      # contents; `dist` would copy the directory itself and produce
+      # /var/www/forty.life/dist/index.html, which Caddy would answer with a 404
+      # for every path.
+      #
+      # --delete removes anything in the destination the build did not produce,
+      # so a stale asset is never served. It is also why deploy-fortylife owns
+      # only this one directory: the same flag pointed one level up would empty
+      # the box.
+      - name: Deploy
+        working-directory: FortyLife/Client
+        run: |
+          set -euo pipefail
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes" \
+            dist/ deploy-fortylife@client.pluperfect.dev:/var/www/forty.life/
+
+      # Proving the deploy rather than trusting the exit code. rsync succeeding
+      # says bytes moved, not that the site works — and until the apex A record
+      # moves off the old host, this is the only way to see the new files at all.
+      - name: Prove it
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes deploy-fortylife@client.pluperfect.dev \
+            'test -f /var/www/forty.life/index.html && ls /var/www/forty.life/assets/*.js >/dev/null'
+          echo "index.html and a hashed bundle are present"
+
+          # ⚠ Compare the stamp, not the status code. The SPA fallback answers an
+          # unknown path with index.html and HTTP 200, so /build.json returns 200
+          # whether or not it exists and a status-only check would pass forever.
+          serving=$(curl -fsS https://forty.life/build.json | sed -n 's/.*"site": *"\([^"]*\)".*/\1/p')
+          test "$serving" = "$GITHUB_SHA" || { echo "the site is serving '$serving', and this run sent $GITHUB_SHA"; exit 1; }
+          echo "the site is serving this build"

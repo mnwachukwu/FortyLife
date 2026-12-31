@@ -1,0 +1,44 @@
+# What serves the Forty Life API.
+#
+# Kept here rather than only on the machine, so that rebuilding the box is a copy rather than an act
+# of memory. Installed as a fragment that /etc/caddy/Caddyfile imports:
+#
+#     sudo install -m 644 api.forty.life.caddy /etc/caddy/sites/api.forty.life.caddy
+#     sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+#     sudo systemctl reload caddy
+#
+# ⚠ Validate the INDEX, not this file. `caddy validate` pointed at this fragment alone parses it in
+# isolation and proves nothing about what Caddy is about to load. The API box serves several APIs,
+# and a fragment that conflicts with another takes all of them down at once.
+
+api.forty.life {
+	# A Unix socket rather than a port. Ports mean a registry that lives in someone's head until two
+	# APIs collide; each socket is named for its own service and systemd creates and removes it.
+	# Nothing here is reachable except through Caddy, because nothing else can open the socket.
+	reverse_proxy unix//run/fortylife-api/kestrel.sock
+
+	# ⚠ Not optional here. GET /sets answers with every set Scryfall knows — 186 KB of JSON, measured
+	# 31 Dec 2026 — and the spoiler page asks for it on each visit. Uncompressed it is the largest
+	# thing this API sends by an order of magnitude.
+	encode zstd gzip
+
+	# Caddy sets X-Forwarded-For, -Proto and -Host on a reverse_proxy by default. The API depends on
+	# the first of those: over a Unix socket Kestrel has no peer address, so without it every visitor
+	# would share one rate-limit bucket. Do not add `header_up -X-Forwarded-For`.
+
+	header {
+		# The API sets X-Content-Type-Options itself; these are the ones only the edge can say.
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+		# Nothing is owed to a reader about what serves them.
+		-Server
+	}
+
+	# ⚠ No CORS headers here. The application owns CORS, and a duplicated Access-Control-Allow-Origin
+	# is rejected outright by every browser — the request fails with no useful message on either side.
+
+	# No try_files and no file_server: this is an API. A path that does not match a route should be
+	# the API's own answer, not a page — and with no static handler at all, the .env and config.json
+	# probes that arrive within minutes of a certificate appearing have nothing to find.
+}

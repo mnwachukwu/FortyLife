@@ -1,0 +1,426 @@
+# forty.life — API
+#
+# The .NET API: built and checked on every push, deployed to apibox on a tag. The
+# client half is client.yml - it builds separately, deploys to a different box
+# with a different key, and neither half can touch the other's.
+#
+# ⚠ DEPENDS ON SIBLING REPOSITORIES.
+#
+# Pluperfect.Mail, Pluperfect.hCaptcha and Pluperfect.Jwt are consumed by
+# ProjectReference rather than as packages. Those paths resolve only when the
+# repositories sit beside each other, so this workflow checks *itself* out into a
+# subdirectory and the siblings alongside.
+#
+# ⚠ One level of nesting, not two. The references in FortyLife.Api.csproj count
+# three .. from Server/FortyLife.Api, so `path: FortyLife` puts the siblings'
+# parent at the workspace root, which is where the checkouts below land. A
+# project at a different depth needs a different number, and the symptom of
+# getting it wrong is MSB3202 naming a path that resolves to nothing.
+#
+# No sibling names a `ref:`, so every build is against their default branches.
+#
+#   api — api.pluperfect.dev  /srv/fortylife-api/releases/  API_DEPLOY_KEY
+
+name: API
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# ⚠ THE ACTION MAJORS BELOW ARE NOT UNIFORM, AND THAT IS NOT A MISTAKE.
+#
+# Actions cross majors on their own schedules, so a number that exists for one
+# does not exist for another. upload-artifact's current major is v7 while
+# download-artifact's is v8, and setting upload to v8 so the pair "matches"
+# fails the run at "Prepare all required actions":
+#
+#   Error: Unable to resolve action `actions/upload-artifact@v8`
+#
+# ⚠ That resolution happens before any `if:` is evaluated, so a step gated on a
+# tag still breaks every push and pull request in the repository.
+#
+# Every version here is the current major for its own action, and every one is
+# already running green elsewhere in this fleet. Confirm before changing one, and
+# change one at a time:
+#
+#   curl -s https://api.github.com/repos/actions/upload-artifact/releases/latest | grep tag_name
+
+env:
+  # ⚠ Pinned host key, not ssh-keyscan.
+  #
+  # Scanning on every run is trust-on-first-use every run: a substituted host key
+  # would be accepted silently and the deploy would hand a private key and a
+  # release to whatever answered. This is a public key, read from
+  # /etc/ssh/ssh_host_ed25519_key.pub over an already-authenticated session, so
+  # committing it is safe and pinning it is strictly better.
+  #
+  # ⚠ This is the same line Pluperfect.dev's api.yml carries, because it is the
+  # same machine. The API deploys over the box's own canonical name rather than
+  # api.forty.life, so the already-verified key is reused rather than a second
+  # entry being written for the same host under a different name. Caddy still
+  # serves api.forty.life; only the ssh connection uses this name.
+  #
+  # If the box is rebuilt its host key changes and the deploy fails closed. That
+  # is the correct outcome — replace the line deliberately, having checked the
+  # new key from the provider's console.
+  API_HOST_KEY: api.pluperfect.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGDuQtoHzvp5t6WPGctF0zOG2R0gW3DvA/OrUxOLnZt9
+
+jobs:
+  server:
+    name: API
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: FortyLife
+
+      # ⚠ The directory names matter. All three are inside the ProjectReference
+      # paths in FortyLife.Api.csproj, so a different name here is a build
+      # failure that reads as a missing project.
+      - uses: actions/checkout@v7
+        with:
+          repository: mnwachukwu/Pluperfect.Mail
+          path: Pluperfect.Mail
+
+      - uses: actions/checkout@v7
+        with:
+          repository: mnwachukwu/Pluperfect.hCaptcha
+          path: Pluperfect.hCaptcha
+
+      - uses: actions/checkout@v7
+        with:
+          repository: mnwachukwu/Pluperfect.Jwt
+          path: Pluperfect.Jwt
+
+      # This repository pins no SDK of its own, so the sibling's global.json is
+      # what decides the version everything here builds against.
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: Pluperfect.Mail/global.json
+
+      # ⚠ NOT `dotnet build FortyLife.sln`, AND THAT IS DELIBERATE.
+      #
+      # The solution still contains the three projects being replaced —
+      # FortyLife.App, FortyLife.Core and FortyLife.DataAccess — and all three
+      # target .NET Framework v4.7. FortyLife.App additionally imports Visual
+      # Studio's $(VSToolsPath)\WebApplications\Microsoft.WebApplication.targets,
+      # which the .NET SDK does not carry, so a solution build fails MSB4019
+      # even on Matt's Windows machine (measured, exit 1, 31 Dec 2026) and could
+      # never work on an ubuntu runner.
+      #
+      # They stay in the solution and on disk because the Razor views under
+      # FortyLife.App/Views are the specification for the new client's
+      # appearance. Naming the modern projects here changes nothing that exists;
+      # removing them from the solution to tidy this up would.
+      #
+      # ⚠ Building FortyLife.Api directly still flows Configuration out to the
+      # three siblings — it is only a *solution* build that maps configuration
+      # per listed project and walks out with it unset. The check below is what
+      # proves that, either way.
+      - name: Build
+        working-directory: FortyLife/Server
+        run: dotnet build FortyLife.Api/FortyLife.Api.csproj -c Release
+
+      # ⚠ Every test project runs on SQLite and needs nothing provisioned: no
+      # database server, no account, no password, and no environment variable.
+      # A step here that sets one up is a step that has misunderstood the suite.
+      #
+      # Each project named, for the same reason the build is: the solution holds
+      # three that cannot compile here.
+      - name: Test
+        working-directory: FortyLife/Server
+        run: |
+          set -euo pipefail
+          for suite in FortyLife.Data.Tests FortyLife.Application.Tests \
+                       FortyLife.Cards.Tests FortyLife.Api.Tests; do
+            echo "::group::$suite"
+            dotnet test "$suite/$suite.csproj" -c Release
+            echo "::endgroup::"
+          done
+
+      # Release output quietly carrying unoptimized assemblies is the failure
+      # this catches: a build that walks out to a sibling with Configuration
+      # unset builds it Debug and copies that in, with nothing reported.
+      #
+      # ⚠ The bin/Debug line is the one that catches it. A broken build produces
+      # bin/Release as well as bin/Debug, so asserting only that bin/Release
+      # exists passes while the bug is live. On a fresh checkout bin/Debug exists
+      # only when configuration failed to flow.
+      - name: Check the shared libraries built Release
+        working-directory: FortyLife/Server
+        run: |
+          set -euo pipefail
+          for lib in Pluperfect.Mail/src/Pluperfect.Mail \
+                     Pluperfect.hCaptcha/src/Pluperfect.HCaptcha \
+                     Pluperfect.Jwt/src/Pluperfect.Jwt; do
+            test -d "$GITHUB_WORKSPACE/$lib/bin/Release" || { echo "$lib did not build Release"; exit 1; }
+            test ! -d "$GITHUB_WORKSPACE/$lib/bin/Debug" || { echo "$lib also built Debug — configuration is not flowing"; exit 1; }
+          done
+          echo "all three shared libraries built Release"
+
+      # Framework-dependent, deliberately. The box carries aspnetcore-runtime-10.0
+      # from Microsoft's apt feed, so a security fix in the runtime arrives
+      # through unattended-upgrades rather than waiting for this repository to be
+      # rebuilt and re-tagged.
+      #
+      # Published here rather than in the deploy job, so what ships is what these
+      # checks just passed and a tag does not pay for a second build.
+      #
+      # SourceRevisionId lands in AssemblyInformationalVersion as
+      # <Version>+<sha> — measured, 31 Dec 2026 — which is what /health reports
+      # and what the deploy's final step compares against.
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: FortyLife/Server
+        run: |
+          dotnet publish FortyLife.Api/FortyLife.Api.csproj -c Release -o publish \
+            -p:SourceRevisionId=${GITHUB_SHA}
+
+      # ⚠ appsettings.Development.json must not reach a box. The csproj marks it
+      # CopyToPublishDirectory="Never"; this asserts the marking still works,
+      # because the file switches on the captcha bypass and the development
+      # signing key.
+      - name: Check development settings did not ship
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: FortyLife/Server
+        run: |
+          set -euo pipefail
+          test ! -f publish/appsettings.Development.json \
+            || { echo "appsettings.Development.json is in the publish; it switches on the captcha bypass"; exit 1; }
+          echo "no development settings in the publish"
+
+      - name: Keep the publish for the deploy job
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: api
+          path: FortyLife/Server/publish
+          retention-days: 7
+
+
+  deploy-api:
+    name: Deploy API
+    needs: server
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    # One at a time. Two rsyncs with --delete into the same directory would
+    # interleave, which is worse than untidy.
+    concurrency:
+      group: deploy-fortylife-api
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: FortyLife
+
+      # The publish the API job already produced and checked. After the checkout,
+      # which cleans the workspace and would otherwise delete it.
+      - name: Take the build that was checked
+        uses: actions/download-artifact@v8
+        with:
+          name: api
+          path: FortyLife/Server/publish
+
+      - name: Authorize against the API box
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${{ secrets.API_DEPLOY_KEY }}" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$API_HOST_KEY" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      # Server/deploy/fortylife-api.service is installed by hand. The steps below
+      # deploy the application and restart the service, and never touch the unit,
+      # so what systemd is running and what this repository says can diverge with
+      # nothing to notice. A directive missing from the box is an outage; a
+      # directive missing from here is a fix that exists on exactly one machine
+      # and dies with it.
+      #
+      # 🔴 For this unit that matters more than most: StateDirectory and
+      # Environment=HOME are what persist the Data Protection key ring, and
+      # without them every confirmation and reset link breaks on each restart
+      # while the health check stays green.
+      #
+      # This compares the two and stops there. It deliberately copies neither
+      # direction — a mismatch is a question about which side is right, and
+      # answering it automatically is how a box that was fixed by hand gets
+      # overwritten by a stale file.
+      #
+      # ⚠ THE BOX CARRIES A GLOBAL DROP-IN AND IT IS NOT THIS REPOSITORY'S.
+      #
+      # VPSDime's LXC platform installs /run/systemd/system/service.d/zzz-lxc-service.conf,
+      # which applies to *every* service on the machine. `systemctl cat` prints
+      # it too, so comparing the whole output against one project's unit file can
+      # never match. The awk keeps only sections belonging to this unit,
+      # identifying a header as a line that is exactly `# <path>` under one of
+      # systemd's directories with no trailing text — so a comment in the unit
+      # beginning with a path survives as ordinary content.
+      - name: Check the installed unit matches this repository
+        working-directory: FortyLife
+        run: |
+          set -euo pipefail
+          # ⚠ printf around a command substitution, deliberately. Dropping the
+          # drop-in section leaves the blank line that preceded its header, so
+          # the output carries one more newline than the file and the diff fails
+          # on whitespace forever. Command substitution strips trailing
+          # newlines; printf puts back exactly one.
+          #
+          # ⚠ [.] rather than \\. in the dynamic regexes. A backslash inside an
+          # awk string is resolved twice, and mawk warns and treats it as a plain
+          # dot — a bracket expression means the same thing unambiguously.
+          printf '%s\n' "$(
+            ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes deploy-fortylife-api@api.pluperfect.dev 'systemctl cat fortylife-api.service' \
+              | awk -v unit=fortylife-api '
+                  /^# \/(etc|run|usr\/lib)\/systemd\/system\/[^ ]+$/ {
+                    keep = ($0 ~ ("/" unit "[.]service$") || $0 ~ ("/" unit "[.]service[.]d/"))
+                    next
+                  }
+                  keep
+                '
+          )" > "$RUNNER_TEMP/installed.service"
+          if diff -u Server/deploy/fortylife-api.service "$RUNNER_TEMP/installed.service"; then
+            echo "the installed unit matches this repository"
+          else
+            echo
+            echo "The unit systemd is running differs from Server/deploy/fortylife-api.service."
+            echo "Above, '-' is this repository and '+' is the box. Neither is automatically"
+            echo "right: reinstalling this repository's copy over a box that was fixed by hand"
+            echo "puts back whatever it was fixed for."
+            exit 1
+          fi
+
+      # What the unit asks for and what systemd applies are different questions,
+      # and the diff above only answers the first. This answers the second.
+      #
+      # ⚠ On LXC, three of the hardening directives in the unit do not take
+      # effect: NoNewPrivileges, ProtectControlGroups and ProtectKernelTunables
+      # are forced off by the platform drop-in, because an unprivileged container
+      # cannot enforce them. The unit still asks for them, correctly — it would
+      # be wrong to delete a directive because one host ignores it, and the same
+      # file on a KVM host would get them.
+      #
+      # 🔴 StateDirectory is in this list because it is the one directive whose
+      # absence is silent. Read it on every deploy.
+      #
+      # This reports rather than fails, so the gap is visible in a deploy log
+      # instead of being discovered during an incident.
+      - name: Report what systemd actually applies
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes deploy-fortylife-api@api.pluperfect.dev \
+            'systemctl show fortylife-api.service -p DropInPaths -p StateDirectory -p Environment -p NoNewPrivileges -p ProtectSystem -p ProtectHome -p PrivateTmp -p ProtectControlGroups -p ProtectKernelTunables -p SupplementaryGroups -p UMask'
+
+      # ⚠ CI DOES NOT INSTALL THIS FRAGMENT. It is installed by hand, so the
+      # running configuration and the repository copy drift in silence, and the
+      # first symptom is an outage or a rebuild that restores a stale file.
+      #
+      # This diffs them and stops. It copies neither direction: a mismatch is a
+      # question about which side is right, and answering it automatically is how
+      # a box that was fixed by hand gets overwritten from the repository.
+      #
+      # /etc/caddy and /etc/caddy/sites are 0755 with 0644 fragments, so the
+      # deploy account reads them with no privilege and no sudoers grant. One
+      # connection, because ufw limits port 22 to six in thirty seconds.
+      - name: Check the installed Caddy fragment matches this repository
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes deploy-fortylife-api@api.pluperfect.dev 'cat /etc/caddy/sites/api.forty.life.caddy' > "$RUNNER_TEMP/installed.caddy"
+          if diff -u FortyLife/Server/deploy/api.forty.life.caddy "$RUNNER_TEMP/installed.caddy"; then
+            echo "the installed fragment matches this repository"
+          else
+            echo
+            echo "The fragment Caddy is serving differs from FortyLife/Server/deploy/api.forty.life.caddy."
+            echo "Above, '-' is this repository and '+' is the box. Neither is automatically"
+            echo "right: reinstalling this repository's copy over a box that was fixed by"
+            echo "hand puts back whatever it was fixed for."
+            exit 1
+          fi
+
+      # One directory per deploy, named for the commit. Nothing is written into
+      # the directory the running process is executing from.
+      - name: Upload the release
+        working-directory: FortyLife/Server
+        run: |
+          set -euo pipefail
+          rel="/srv/fortylife-api/releases/${GITHUB_SHA}"
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes deploy-fortylife-api@api.pluperfect.dev "mkdir -p '$rel'"
+          rsync -az --delete -e "ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes" \
+            publish/ "deploy-fortylife-api@api.pluperfect.dev:$rel/"
+
+      # ⚠ Swap, then restart. The reverse order runs the old binary against the
+      # new files for as long as it takes systemd to come back.
+      #
+      # ⚠ `ln -sfn` onto an existing symlink is not atomic — it unlinks and
+      # recreates, so a reader in that window finds nothing. Writing a temporary
+      # link and `mv -T` over the old one is a single rename, which is atomic on
+      # one filesystem.
+      - name: Swap and restart
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes deploy-fortylife-api@api.pluperfect.dev bash -euo pipefail -s <<EOF
+            rel="/srv/fortylife-api/releases/${GITHUB_SHA}"
+            chmod +x "\$rel/FortyLife.Api"
+            test -x "\$rel/FortyLife.Api"
+            ln -sfn "\$rel" /srv/fortylife-api/current.tmp
+            mv -T /srv/fortylife-api/current.tmp /srv/fortylife-api/current
+            sudo -n systemctl restart fortylife-api.service
+          EOF
+
+      # Keeps the previous three releases and removes the rest. A rollback is
+      # then a symlink swap rather than a rebuild, and the disk does not grow by
+      # one publish per tag forever.
+      - name: Prune old releases
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes deploy-fortylife-api@api.pluperfect.dev \
+            'cd /srv/fortylife-api/releases && ls -1dt */ | tail -n +4 | xargs -r rm -rf && ls -1dt */ | head'
+
+      # systemd reporting active means the process started, not that it serves.
+      # Type=notify makes that distinction real: the unit is only active once the
+      # host signals readiness, and /health/ready is what says the database
+      # answered and the mail transport resolved its configuration.
+      #
+      # ⚠ No --no-pager on the status call. sudoers matches the full command
+      # line, and the grant names `systemctl status fortylife-api.service`
+      # exactly — an extra argument is a different command and sudo refuses it.
+      # Without a TTY systemctl does not page anyway.
+      - name: Prove it
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes deploy-fortylife-api@api.pluperfect.dev 'sudo -n systemctl status fortylife-api.service' | head -5
+          body=
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            body=$(curl -fsS https://api.forty.life/health/ready || true)
+            test -n "$body" && break
+            echo "attempt $i: not answering yet"
+            sleep 5
+          done
+          test -n "$body" || { echo "the API did not answer /health/ready after 50 seconds"; exit 1; }
+          echo "$body"
+
+          # ⚠ The running process, not the bytes that were sent. rsync and a
+          # restart both report success while systemd carries on with the
+          # previous release, and this is the only step that would notice.
+          #
+          # build is <Version>+<sha>, so the sha is what follows the plus.
+          running=$(echo "$body" | sed -n 's/.*"build": *"[^+"]*+\([^"]*\)".*/\1/p')
+          test "$running" = "$GITHUB_SHA" || { echo "the API is running '$running', and this run sent $GITHUB_SHA"; exit 1; }
+          echo "the API is running this commit"
+
+          # ⚠ status, not the HTTP code. /health/ready answers 200 for both "ok"
+          # and "degraded", and degraded here means the box is still pointed at
+          # Mailpit or carries no Postmark token — which is a site that cannot
+          # send a confirmation email to anybody who registers.
+          status=$(echo "$body" | sed -n 's/.*"status": *"\([^"]*\)".*/\1/p')
+          test "$status" = "ok" || { echo "the API came up '$status' rather than ok; read the checks above"; exit 1; }
+          echo "the API is ready"
