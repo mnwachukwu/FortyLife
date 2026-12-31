@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FortyLife.Api\FortyLife.Api.csproj" />
+    <ProjectReference Include="..\FortyLife.TestSupport\FortyLife.TestSupport.csproj" />
   </ItemGroup>
 
 </Project>

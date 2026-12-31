@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>FortyLife.TestSupport</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      Fakes shared by the test suites and the E2E host. ⚠ No test framework here on purpose: the E2E
+      host references this, and a reference to a test project brings a second entry point with it,
+      which fails the build with CS7022.
+    -->
+    <ProjectReference Include="..\FortyLife.Cards\FortyLife.Cards.csproj" />
+    <ProjectReference Include="..\..\..\Pluperfect.Mail\src\Pluperfect.Mail\Pluperfect.Mail.csproj" />
+  </ItemGroup>
+
+</Project>

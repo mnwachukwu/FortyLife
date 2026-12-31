@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>FortyLife.E2E.Host</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- Playwright starts this; it is never published. -->
+    <IsPublishable>false</IsPublishable>
+
+    <!-- ⚠ FortyLife.Api's Program is in the global namespace, so this project must not define one. -->
+    <StartupObject>FortyLife.E2E.Host.Runner</StartupObject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      ⚠ TestSupport rather than FortyLife.Api.Tests: referencing a test project brings the testing
+      platform's own entry point along, and the build fails with CS7022.
+    -->
+    <ProjectReference Include="..\FortyLife.Api\FortyLife.Api.csproj" />
+    <ProjectReference Include="..\FortyLife.TestSupport\FortyLife.TestSupport.csproj" />
+  </ItemGroup>
+
+</Project>

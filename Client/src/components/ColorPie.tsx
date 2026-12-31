@@ -1,4 +1,4 @@
-import { formatColors } from './cardNotes'
+import { formatColors } from './cardNotes.ts'
 
 /**
  * The colour wheel from the old search results table, ported from

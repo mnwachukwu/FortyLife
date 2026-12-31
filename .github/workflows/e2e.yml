@@ -1,0 +1,146 @@
+# forty.life — end-to-end
+#
+# Playwright drives the built client against the real API over a SQLite file. It
+# runs long, so it never runs on a push: start it by hand from the Actions tab.
+# Push and pull request run the unit suites only, in client.yml and api.yml.
+#
+# ⚠ DEPENDS ON SIBLING REPOSITORIES, like the other two workflows.
+#
+# The .NET side reaches Pluperfect.Mail, Pluperfect.hCaptcha and Pluperfect.Jwt
+# by ProjectReference counting three .. from Server/FortyLife.Api, and the
+# client reaches two of them as npm file: dependencies. Both resolve only when
+# the repositories sit beside each other, so this workflow checks itself out
+# into a subdirectory and the siblings alongside.
+#
+# Nothing here needs a database or a mail server: the E2E host registers SQLite
+# and a fake mailer before composing the API, and seeds cards over /e2e/cards
+# rather than reaching Scryfall.
+
+name: E2E
+
+on:
+  workflow_dispatch:
+    inputs:
+      desktop:
+        description: Desktop Chrome
+        type: boolean
+        default: true
+      phone:
+        description: A 360-pixel-wide phone
+        type: boolean
+        default: true
+      grep:
+        description: Only tests whose titles match
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: FortyLife
+
+      # ⚠ The directory names matter. All three are inside the ProjectReference
+      # paths in FortyLife.Api.csproj and the file: paths in the client's
+      # package.json, so a different name here reads as a missing project.
+      - uses: actions/checkout@v7
+        with:
+          repository: mnwachukwu/Pluperfect.Mail
+          path: Pluperfect.Mail
+
+      - uses: actions/checkout@v7
+        with:
+          repository: mnwachukwu/Pluperfect.hCaptcha
+          path: Pluperfect.hCaptcha
+
+      - uses: actions/checkout@v7
+        with:
+          repository: mnwachukwu/Pluperfect.Jwt
+          path: Pluperfect.Jwt
+
+      # This repository pins no SDK of its own, so the sibling's global.json is
+      # what decides the version everything here builds against.
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: Pluperfect.Mail/global.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            FortyLife/Client/package-lock.json
+            FortyLife/Playwright/package-lock.json
+
+      # Both are built before npm ci, because a file: dependency installs
+      # whatever is on disk at that moment. Same shape as client.yml.
+      - name: Build the shared captcha package
+        working-directory: Pluperfect.hCaptcha/client
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build the shared auth package
+        working-directory: Pluperfect.Jwt/client
+        run: |
+          npm ci
+          npm run build
+
+      - run: npm ci
+        working-directory: FortyLife/Client
+
+      - run: npm ci
+        working-directory: FortyLife/Playwright
+
+      # ⚠ Built here rather than left to Playwright's webServer, so a compile
+      # error is its own failed step instead of a server that never answers.
+      - name: Build the E2E host
+        working-directory: FortyLife/Server
+        run: dotnet build FortyLife.E2E.Host/FortyLife.E2E.Host.csproj -c Debug
+
+      # ⚠ `chrome`, not `chromium`: both projects in playwright.config.ts set
+      # channel: 'chrome', which drives the real browser rather than the bundle.
+      - name: Install Chrome
+        working-directory: FortyLife/Playwright
+        run: npx playwright install --with-deps chrome
+
+      - name: Choose the projects
+        id: projects
+        env:
+          DESKTOP: ${{ inputs.desktop }}
+          PHONE: ${{ inputs.phone }}
+        run: |
+          projects=()
+          [ "$DESKTOP" = true ] && projects+=(desktop)
+          [ "$PHONE" = true ] && projects+=(phone)
+          [ ${#projects[@]} -gt 0 ] || { echo "Tick at least one project."; exit 1; }
+          echo "names=${projects[*]}" >> "$GITHUB_OUTPUT"
+
+      - name: Run the tests
+        working-directory: FortyLife/Playwright
+        env:
+          PROJECTS: ${{ steps.projects.outputs.names }}
+          GREP: ${{ inputs.grep }}
+        run: |
+          args=()
+          for project in $PROJECTS; do args+=(--project="$project"); done
+          [ -n "$GREP" ] && args+=(--grep "$GREP")
+          npx playwright test "${args[@]}"
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            FortyLife/Playwright/playwright-report
+            FortyLife/Playwright/test-results
+          retention-days: 30

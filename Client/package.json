@@ -1,33 +1,48 @@
 {
-  "name": "fortylife-client",
-  "private": true,
-  "version": "1.0.0",
-  "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "oxlint",
-    "preview": "vite preview"
-  },
-  "dependencies": {
-    "@fontsource/lato": "^5.2.6",
-    "@pluperfect/hcaptcha": "file:../../Pluperfect.hCaptcha/client",
-    "@pluperfect/jwt": "file:../../Pluperfect.Jwt/client",
-    "keyrune": "^3.20.0",
-    "mana-font": "^1.18.0",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
-    "react-markdown": "^10.1.0",
-    "react-router-dom": "^7.18.2",
-    "remark-gfm": "^4.0.1"
-  },
-  "devDependencies": {
-    "@types/node": "^24.13.3",
-    "@types/react": "^19.2.17",
-    "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.4",
-    "oxlint": "^1.81.0",
-    "typescript": "~6.0.2",
-    "vite": "^8.3.0"
-  }
+    "name": "fortylife-client",
+    "private": true,
+    "version": "1.0.0",
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "tsc -b && vite build",
+        "lint": "oxlint",
+        "test": "jest --passWithNoTests",
+        "test:watch": "jest --watch",
+        "preview": "vite preview"
+    },
+    "dependencies": {
+        "@fontsource/lato": "^5.2.6",
+        "@pluperfect/hcaptcha": "file:../../Pluperfect.hCaptcha/client",
+        "@pluperfect/jwt": "file:../../Pluperfect.Jwt/client",
+        "keyrune": "^3.20.0",
+        "mana-font": "^1.18.0",
+        "react": "^19.2.8",
+        "react-dom": "^19.2.8",
+        "react-markdown": "^10.1.0",
+        "react-router-dom": "^7.18.2",
+        "remark-gfm": "^4.0.1"
+    },
+    "devDependencies": {
+        "@babel/core": "^7.29.21",
+        "@babel/preset-env": "^7.29.20",
+        "@babel/preset-react": "^7.29.17",
+        "@babel/preset-typescript": "^7.29.17",
+        "@testing-library/dom": "^10.4.2",
+        "@testing-library/jest-dom": "^7.0.1",
+        "@testing-library/react": "^16.3.3",
+        "@testing-library/user-event": "^14.6.15",
+        "@types/jest": "^30.0.0",
+        "@types/node": "^24.13.3",
+        "@types/react": "^19.2.17",
+        "@types/react-dom": "^19.2.3",
+        "@vitejs/plugin-react": "^6.0.4",
+        "babel-jest": "^30.5.2",
+        "babel-plugin-transform-vite-meta-env": "^1.0.3",
+        "jest": "^30.5.2",
+        "jest-environment-jsdom": "^30.5.2",
+        "oxlint": "^1.81.0",
+        "typescript": "~6.0.2",
+        "vite": "^8.3.0"
+    }
 }

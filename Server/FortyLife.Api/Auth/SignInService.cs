@@ -13,6 +13,9 @@ public sealed class AuthOptions
     public int MaxFailedAttempts { get; init; } = 5;
 
     public int LockoutMinutes { get; init; } = 15;
+
+    /// <summary>Auth requests allowed from one address per minute.</summary>
+    public int RateLimitPermit { get; init; } = 20;
 }
 
 public enum SignInOutcome

@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Web;
 using Pluperfect.Mail;
 
-namespace FortyLife.Api.Tests;
+namespace FortyLife.TestSupport;
 
 /// <summary>Keeps every message instead of sending it, so a test can read the link it carried.</summary>
 public sealed class FakeMailer : IMailer

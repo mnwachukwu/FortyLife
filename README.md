@@ -3,6 +3,7 @@
 
 [![Client](https://github.com/mnwachukwu/FortyLife/actions/workflows/client.yml/badge.svg)](https://github.com/mnwachukwu/FortyLife/actions/workflows/client.yml)
 [![API](https://github.com/mnwachukwu/FortyLife/actions/workflows/api.yml/badge.svg)](https://github.com/mnwachukwu/FortyLife/actions/workflows/api.yml)
+[![E2E](https://github.com/mnwachukwu/FortyLife/actions/workflows/e2e.yml/badge.svg)](https://github.com/mnwachukwu/FortyLife/actions/workflows/e2e.yml)
 
 [Visit the website!](https://forty.life/) - Latest "stable" version of the site; based off the `main` brach's tagged releases.
 

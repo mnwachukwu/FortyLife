@@ -731,6 +731,13 @@
           "Pomelo.EntityFrameworkCore.MySql": "[9.0.0, )"
         }
       },
+      "fortylife.testsupport": {
+        "type": "Project",
+        "dependencies": {
+          "FortyLife.Cards": "[1.0.0, )",
+          "Pluperfect.Mail": "[1.0.0, )"
+        }
+      },
       "pluperfect.hcaptcha": {
         "type": "Project",
         "dependencies": {

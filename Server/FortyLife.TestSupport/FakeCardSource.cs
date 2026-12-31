@@ -1,6 +1,6 @@
 using FortyLife.Cards;
 
-namespace FortyLife.Api.Tests;
+namespace FortyLife.TestSupport;
 
 /// <summary>
 /// A card source holding a named set of cards, so the import and collection routes can be tested
@@ -79,10 +79,24 @@ public sealed class FakeCardSource : ICardSource
             : throw new KeyNotFoundException($"the fake holds no card named '{name}'");
 
     public Task<Card> GetByIdAsync(string scryfallId, CancellationToken ct) =>
-        throw new NotSupportedException("no test needs a card by id");
+        Task.FromResult(
+            _byName.Values.FirstOrDefault(card => card.ScryfallId == scryfallId)
+            ?? throw new KeyNotFoundException($"No card with id {scryfallId}."));
 
-    public Task<CardPage> SearchAsync(string query, int page, string? order, CancellationToken ct) =>
-        throw new NotSupportedException("no test needs a search");
+    /// <summary>
+    /// Every card whose name contains the query, case ignored. ⚠ Not Scryfall's syntax: a spec that
+    /// needs `t:dragon` to mean something is asking this fake to be Scryfall, which it is not. One
+    /// page holds everything, so <paramref name="page"/> and <paramref name="order"/> are ignored.
+    /// </summary>
+    public Task<CardPage> SearchAsync(string query, int page, string? order, CancellationToken ct)
+    {
+        var found = _byName.Values
+            .Where(card => card.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(card => card.Name, StringComparer.Ordinal)
+            .ToList();
+
+        return Task.FromResult(new CardPage(found, found.Count, HasMore: false));
+    }
 
     public Task<IReadOnlyList<CardSet>> GetSetsAsync(CancellationToken ct) =>
         throw new NotSupportedException("no test needs the set list");
