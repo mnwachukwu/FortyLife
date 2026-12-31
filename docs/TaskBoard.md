@@ -462,13 +462,30 @@ fixture's functions.
 
 ### Content
 
-- `Home/Contact.cshtml` is untouched Visual Studio scaffolding — "One Microsoft Way, Redmond WA",
-  `Support@example.com` — with no `Contact` action behind it. ⚠ It ships with real details or it does
-  not ship. The endpoint may land first.
-- `Home/About.cshtml` is the product vision and mostly still holds, but three statements in it are
-  false and must not be carried across: it promises card suggestions and a "Maybe" category, which is
-  the feature being cut; it says card data "is retrieved, cached, and stored", and there is no caching
-  at all; and it says the repository is on "a dedicated GitLab instance", which is GitHub.
+- **Contact is done**, as a form plus `POST /contact`, after `Pluperfect.dev`'s `ContactController`.
+  The scaffolding's Microsoft address and `example.com` addresses are gone and no address or phone
+  number replaced them — ⚠ **if Forty Life should publish a postal address or phone number, nothing
+  on the page does.** The form is the only channel.
+  - 🔴 **`Contact__Recipient` must be set on the box.** Unset, the endpoint answers 503 saying so
+    rather than accepting a message and dropping it, which is why it is not validated at startup —
+    an unset recipient must not stop the API booting. Development uses `contact@forty.life` in
+    `appsettings.Development.json`, which is safe because Mailpit delivers nothing.
+  - Mail composes inline with `WebUtility.HtmlEncode` at every substitution, matching `AccountMail`;
+    Forty Life keeps no mail templates on disk, unlike `Pluperfect.dev`.
+  - Rate limited to **3 per 10 minutes per IP**, tighter than the auth routes': a person sends one
+    message, and anything faster got past the captcha.
+- **About is done**, ported to `src/content/about.ts`. Two MVC claims are gone rather than pending:
+  card suggestions with their "Maybe" category (the cut feature), and "hosted on a dedicated GitLab
+  instance" (it is GitHub, which that sentence's own link said). The caching claim was listed here as
+  false and **is now true** — the card cache landed earlier in this rewrite.
+  - ⚠ **Five aims are marked pending and do not ship.** `about.pending.ts` is imported only behind
+    `import.meta.env.PROD`, which Vite folds to a constant, so the whole module is dropped from a
+    production bundle — a runtime filter alone left the strings in the JavaScript, where anyone
+    reading it finds a promise nobody is keeping. Verified by grepping `dist/`.
+  - 🔴 **Two of those five are promises to users that need a decision, not just code**: comments and
+    votes on public lists (no comment or vote tables exist in the data model), and the companion
+    mobile app with image recognition (no phase of the rewrite plans one). They stay invisible until
+    they are either planned or dropped from the copy.
 - `Home/Help.cshtml` links a Markdown specification with an empty `href=""`.
 - `Home/Index.cshtml` carries a hardcoded changelog dated 3.27.2019 with a comment apologizing for
   being hardcoded. It becomes data in `src/content/`, or it goes.
@@ -484,8 +501,9 @@ fixture's functions.
 - **Mailpit everywhere but production.** `Pluperfect.Mail` offers two transports and picks in this
   order: `Mail:MailpitUrl`, then `Mail:ServerToken`. Forty Life uses the first for development and
   the second for a box.
-  ⚠ Mail is **unproven until an endpoint sends one** — there is no registration or contact endpoint
-  yet, so nothing has reached Mailpit. First mail-sending endpoint proves it.
+  **Mail is proven.** Registration, confirmation, and password-reset messages all reached Mailpit,
+  and so did a contact message whose every field carried markup — `<script>`, `<img onerror=>`, and
+  an ampersand all arrived encoded, with `From: no-reply@forty.life` and the visitor on `Reply-To`.
 - `From:` becomes `no-reply@forty.life`. Today it is `no-reply@mail.tm14.life`, a domain nobody owns,
   which can never authenticate. `App_Data/smtp-pwd.txt` is deleted, not migrated.
 - `App_Data/ActivationEmail.html` is a content template trapped in a gitignored secrets folder, so a

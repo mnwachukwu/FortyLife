@@ -88,6 +88,25 @@ public sealed class MailSettingsValidator : IValidateOptions<MailSettings>
     }
 }
 
+/// <summary>
+/// Where the contact form's mail goes.
+/// </summary>
+/// <remarks>
+/// ⚠ Not validated at startup, and deliberately so: an unset recipient must not stop the API from
+/// booting. The endpoint reports that it is unconfigured instead, the way TCGplayer does without
+/// keys.
+/// </remarks>
+public sealed class ContactSettings
+{
+    public const string Section = "Contact";
+
+    public string Recipient { get; init; } = "";
+
+    public string? Bcc { get; init; }
+
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(Recipient);
+}
+
 public sealed class DatabaseSettings
 {
     public const string Section = "ConnectionStrings";

@@ -225,3 +225,14 @@ export const getCard = (id: string, signal?: AbortSignal): Promise<Card> =>
 
 export const getCardPrices = (id: string, signal?: AbortSignal): Promise<CardPrices> =>
     request<CardPrices>(`/cards/${encodeURIComponent(id)}/prices`, { signal })
+
+export interface ContactMessage {
+    name: string
+    email: string
+    subject: string
+    message: string
+    captchaToken: string | null
+}
+
+export const sendContactMessage = (message: ContactMessage): Promise<void> =>
+    send<void>('/contact', message)

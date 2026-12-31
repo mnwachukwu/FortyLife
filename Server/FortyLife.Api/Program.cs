@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Serialization;
 using FortyLife.Api.Auth;
 using FortyLife.Api.Configuration;
+using FortyLife.Api.Mail;
 using FortyLife.Api.Infrastructure;
 using FortyLife.Application;
 using FortyLife.Cards;
@@ -110,6 +111,11 @@ builder.Services.AddOptions<MailSettings>()
     .Bind(builder.Configuration.GetSection(MailSettings.Section))
     .ValidateOnStart();
 
+builder.Services.AddOptions<ContactSettings>()
+    .Bind(builder.Configuration.GetSection(ContactSettings.Section));
+
+builder.Services.AddScoped<ContactMail>();
+
 builder.Services.AddSingleton<AccountTokens>();
 builder.Services.AddScoped<AccountMail>();
 
@@ -153,6 +159,16 @@ builder.Services.AddRateLimiter(limiter =>
             {
                 PermitLimit = 20,
                 Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    limiter.AddPolicy(RateLimitPolicies.Contact, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 3,
+                Window = TimeSpan.FromMinutes(10),
                 QueueLimit = 0,
             }));
 });

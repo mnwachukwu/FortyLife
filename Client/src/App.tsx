@@ -1,8 +1,10 @@
 import { Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout.tsx'
+import { About } from './pages/About.tsx'
 import { Card } from './pages/Card.tsx'
 import { Cards } from './pages/Cards.tsx'
 import { ConfirmEmail } from './pages/ConfirmEmail.tsx'
+import { Contact } from './pages/Contact.tsx'
 import { ForgotPassword } from './pages/ForgotPassword.tsx'
 import { Home } from './pages/Home.tsx'
 import { NotFound } from './pages/NotFound.tsx'
@@ -17,6 +19,8 @@ export function App() {
                 <Route index element={<Home />} />
                 <Route path="cards" element={<Cards />} />
                 <Route path="cards/:id" element={<Card />} />
+                <Route path="about" element={<About />} />
+                <Route path="contact" element={<Contact />} />
                 <Route path="sign-in" element={<SignIn />} />
                 <Route path="register" element={<Register />} />
                 <Route path="confirm-email" element={<ConfirmEmail />} />
