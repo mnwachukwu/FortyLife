@@ -8,11 +8,6 @@
         "resolved": "10.0.16",
         "contentHash": "hCp0hklUbupqraSa0LmT0lpv+mx4Th9HyOu88plO2N4ElfNfXuhnm3hxiwrhCLh0tpU5nIzDZj50pDL0i9aJNA=="
       },
-      "BouncyCastle.Cryptography": {
-        "type": "Transitive",
-        "resolved": "2.6.2",
-        "contentHash": "7oWOcvnntmMKNzDLsdxAYqApt+AjpRpP2CShjMfIa3umZ42UQMvH0tl1qAliYPNYO6vTdcGMqnRrCPmsfzTI1w=="
-      },
       "Microsoft.AspNetCore.Authentication.JwtBearer": {
         "type": "Transitive",
         "resolved": "10.0.0",
@@ -134,15 +129,6 @@
           "Microsoft.IdentityModel.Logging": "8.0.1"
         }
       },
-      "MimeKit": {
-        "type": "Transitive",
-        "resolved": "4.17.0",
-        "contentHash": "h/KXsCreJf8RpR/PSAtlbvYtZFndp9N8Wn1Bs248AL7ITyhn+AiIY5bLTvt60tbN2mu6g8KadtBNWygTji2lqg==",
-        "dependencies": {
-          "BouncyCastle.Cryptography": "2.6.2",
-          "System.Security.Cryptography.Pkcs": "10.0.0"
-        }
-      },
       "Polly.Core": {
         "type": "Transitive",
         "resolved": "8.4.2",
@@ -173,11 +159,6 @@
           "Microsoft.IdentityModel.Tokens": "8.0.1"
         }
       },
-      "System.Security.Cryptography.Pkcs": {
-        "type": "Transitive",
-        "resolved": "10.0.13",
-        "contentHash": "a+EovgC1fBnwdlQ6cn3j4JFBfKqiFaFvoAhjisOoSvazLAcIznaBzPQP0oYnvccmeXfqUH1KebVZOxSeH6rMaw=="
-      },
       "fortylife.cards": {
         "type": "Project",
         "dependencies": {
@@ -203,11 +184,7 @@
         }
       },
       "pluperfect.mail": {
-        "type": "Project",
-        "dependencies": {
-          "MimeKit": "[4.17.0, )",
-          "System.Security.Cryptography.Pkcs": "[10.0.13, )"
-        }
+        "type": "Project"
       },
       "Microsoft.EntityFrameworkCore": {
         "type": "CentralTransitive",

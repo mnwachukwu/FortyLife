@@ -294,13 +294,14 @@ later migration rather than a reshape.
 - **Pricing answers 503 until `TcgPlayer:PublicKey` and `TcgPlayer:PrivateKey` are set**, and the API
   starts regardless. Keys go in user secrets on this machine and the box's `EnvironmentFile`, never
   in `appsettings.json`.
-- **The "buy on TCGplayer" link needs no keys, and is not built.** Scryfall returns
-  `purchase_uris.tcgplayer` per printing, so the old `GetTcgPlayerUrl` — a product-id search plus a
-  product-details call — collapses to one mapped field. ⚠ **A decision for Matt first:** that URL is
-  an affiliate link (`partner.tcgplayer.com`, with Scryfall's own `subId`), so using it as-is credits
-  Scryfall. Options are to use it, to strip it to the bare product URL, or to substitute Forty Life's
-  own affiliate id. Not started pending that answer. ⚠ Adding the field changes the cached card
-  payload, so rows written before it ship serve a null link until their TTL passes.
+- **Decision, Matt, 30 Dec 2026: the buy link is the bare product URL** —
+  `https://www.tcgplayer.com/product/{tcgplayer_id}`, no affiliate id and no query string. It is
+  built from the id rather than read from Scryfall's `purchase_uris.tcgplayer`, which is an affiliate
+  link carrying Scryfall's own `subId`. ⚠ **That field also falls back to a name search** when a
+  printing has no product (Black Lotus in Vintage Masters answers
+  `/search/magic/product?...q=Black+Lotus`), which lands on a different printing — the same class of
+  bug as the old product-id resolver. A printing with no product therefore has no link at all.
+  It needs no TCGplayer keys, so it works even if the private key is gone.
 - ⚠ **The batch limit for `/pricing/product/{ids}` is not documented.** TCGplayer describes the
   parameter only as a comma-delimited list and states no maximum, so `MaxProductsPerRequest` is a
   chosen 100 rather than a published figure. Raise it only against an observed response.

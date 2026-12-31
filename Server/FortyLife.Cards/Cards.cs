@@ -21,6 +21,15 @@ public sealed record Card(
     DateOnly? ReleasedAt)
 {
     public bool IsDoubleFaced => Faces.Count > 0;
+
+    /// <summary>
+    /// The bare TCGplayer product page. ⚠ Built from the id rather than Scryfall's
+    /// <c>purchase_uris</c>, which is an affiliate link and falls back to a name search for a
+    /// printing with no product — a search that lands on a different printing.
+    /// </summary>
+    public string? PurchaseUri => TcgPlayerId is > 0
+        ? $"https://www.tcgplayer.com/product/{TcgPlayerId.Value}"
+        : null;
 }
 
 public sealed record CardFace(
