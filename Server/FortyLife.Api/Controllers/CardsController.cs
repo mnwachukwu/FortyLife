@@ -6,7 +6,7 @@ namespace FortyLife.Api.Controllers;
 
 [ApiController]
 [Route("cards")]
-public sealed class CardsController(ICardSource cards) : ControllerBase
+public sealed class CardsController(ICardSource cards, IPriceSource prices) : ControllerBase
 {
     [HttpGet("named")]
     public async Task<ActionResult<Card>> Named(
@@ -54,6 +54,30 @@ public sealed class CardsController(ICardSource cards) : ControllerBase
         return new CardCollectionResponse(found, missing);
     }
 
+    /// <summary>
+    /// Prices for one printing. The TCGplayer product id comes from Scryfall with the card, so no
+    /// name search is involved. A printing TCGplayer does not carry answers 200 with no prices.
+    /// </summary>
+    [HttpGet("{id}/prices")]
+    public async Task<ActionResult<CardPricesResponse>> Prices(string id, CancellationToken ct)
+    {
+        var card = await cards.GetByIdAsync(id, ct);
+
+        if (card.TcgPlayerId is not > 0)
+        {
+            return new CardPricesResponse(card.ScryfallId, card.Name, card.SetCode, null, []);
+        }
+
+        var lookup = await prices.GetPricesAsync([card.TcgPlayerId.Value], ct);
+
+        return new CardPricesResponse(
+            card.ScryfallId,
+            card.Name,
+            card.SetCode,
+            card.TcgPlayerId,
+            lookup.Prices);
+    }
+
     /// <summary>Caps one client request at eight Scryfall requests.</summary>
     private const int MaxIdentifiers = ScryfallClient.MaxIdentifiersPerRequest * 8;
 }
@@ -62,6 +86,14 @@ public sealed record CardCollectionRequest(IReadOnlyList<CardIdentifier> Identif
 {
     public IReadOnlyList<CardIdentifier> Identifiers { get; init; } = Identifiers ?? [];
 }
+
+/// <param name="TcgPlayerId">Absent when TCGplayer does not carry this printing.</param>
+public sealed record CardPricesResponse(
+    string ScryfallId,
+    string Name,
+    string SetCode,
+    int? TcgPlayerId,
+    IReadOnlyList<CardPrice> Prices);
 
 public sealed record CardCollectionResponse(
     IReadOnlyList<Card> Found,

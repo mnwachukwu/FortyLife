@@ -285,13 +285,25 @@ later migration rather than a reshape.
   so only the odd spelling refetches. The single-card path records the asked spelling correctly.
   Fixing it means relying on the response preserving the order of the identifiers submitted, which is
   not something to assume without checking.
-- ⚠ **Rebuild TCGPlayer product-id resolution; do not port it.** The `SetName` filter is commented
-  out, so it takes the numerically lowest of the first five name matches and caches it keyed by
-  (name, set) — every printing of a card reports the same wrong price. `Card.TcgPlayerId` already
-  arrives from Scryfall per printing and the old code never reads it.
-  ⚠ **Not every printing has one.** Black Lotus in Vintage Masters comes back with `tcgplayer_id`
-  absent, because an online-only set has no TCGPlayer product. The resolver reports "no price for this
-  printing" rather than falling back to another printing's id, which is the bug being removed.
+- 🔴 **TCGplayer is no longer issuing API keys.** Its getting-started page, read 30 Dec 2026, says
+  *"We are no longer granting new API access at this time."* Existing keys keep working. So whether
+  pricing can ship at all depends on the old account's keys still being valid — the public key is in
+  the old `Web.Base.config`, and the private key was in `App_Data/private-key.txt`, which is not in
+  the tree. ⚠ If those are gone, pricing cannot be restored and the feature has to be dropped or
+  sourced elsewhere. Nothing else in the rewrite depends on it.
+- **Pricing answers 503 until `TcgPlayer:PublicKey` and `TcgPlayer:PrivateKey` are set**, and the API
+  starts regardless. Keys go in user secrets on this machine and the box's `EnvironmentFile`, never
+  in `appsettings.json`.
+- **The "buy on TCGplayer" link needs no keys, and is not built.** Scryfall returns
+  `purchase_uris.tcgplayer` per printing, so the old `GetTcgPlayerUrl` — a product-id search plus a
+  product-details call — collapses to one mapped field. ⚠ **A decision for Matt first:** that URL is
+  an affiliate link (`partner.tcgplayer.com`, with Scryfall's own `subId`), so using it as-is credits
+  Scryfall. Options are to use it, to strip it to the bare product URL, or to substitute Forty Life's
+  own affiliate id. Not started pending that answer. ⚠ Adding the field changes the cached card
+  payload, so rows written before it ship serve a null link until their TTL passes.
+- ⚠ **The batch limit for `/pricing/product/{ids}` is not documented.** TCGplayer describes the
+  parameter only as a comma-delimited list and states no maximum, so `MaxProductsPerRequest` is a
+  chosen 100 rather than a published figure. Raise it only against an observed response.
 
 ### Auth
 
@@ -461,6 +473,10 @@ every check and deploys nothing.
   site is a deployment-shaped risk, and the whole legacy tree is deleted at cutover. Worth knowing
   if any build of it is ever needed from clean.
 
+- 🔴 **The old TCGplayer private key, if it still exists.** TCGplayer no longer grants new API
+  access, so a lost key cannot be replaced and pricing has to be dropped. The public key is in the old
+  `Web.Base.config`; the private key lived in `App_Data/private-key.txt` on the old server and is not
+  in the repository. Pricing answers 503 until both are set, and nothing else waits on it.
 - **An hCaptcha site key and secret** for `forty.life`, before the captcha-gated forms work outside
   development. The published test key covers development.
 - **A Postmark server token** (not an account token) and `forty.life` verified with its DKIM records

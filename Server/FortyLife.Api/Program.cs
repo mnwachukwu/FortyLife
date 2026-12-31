@@ -68,6 +68,7 @@ builder.Services.AddDbContext<FortyLifeDbContext>((provider, options) =>
 builder.Services.AddScryfall(builder.Configuration);
 builder.Services.AddScoped<ICardStore, DbCardStore>();
 builder.Services.AddCardCache(builder.Configuration);
+builder.Services.AddTcgPlayer(builder.Configuration);
 
 builder.Services.AddPluperfectMail(builder.Configuration);
 
@@ -81,6 +82,7 @@ builder.Services.AddPluperfectJwt(
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ScryfallExceptionHandler>();
+builder.Services.AddExceptionHandler<TcgPlayerExceptionHandler>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>

@@ -127,4 +127,76 @@ public static class ScryfallRegistration
     }
 
     public const string CardCacheKey = "fortylife.cards";
+
+    public const string PriceCacheKey = "fortylife.prices";
+
+    /// <summary>
+    /// Prices by product id, cached in memory. Without keys the API still starts and pricing answers
+    /// 503, because TCGplayer is no longer issuing new API access and a key may never arrive.
+    /// </summary>
+    public static IServiceCollection AddTcgPlayer(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.AddOptions<TcgPlayerOptions>()
+            .Bind(configuration.GetSection(TcgPlayerOptions.Section))
+            .ValidateOnStart();
+
+        services.TryAddSingleton(TimeProvider.System);
+
+        var options = configuration.GetSection(TcgPlayerOptions.Section).Get<TcgPlayerOptions>()
+            ?? new TcgPlayerOptions();
+
+        if (!options.IsConfigured)
+        {
+            services.AddSingleton<IPriceSource, UnconfiguredPriceSource>();
+
+            return services;
+        }
+
+        services.AddKeyedSingleton<IMemoryCache>(PriceCacheKey, (_, _) =>
+            new MemoryCache(new MemoryCacheOptions { SizeLimit = 20000 }));
+
+        services.AddHttpClient(TcgPlayerTokenProvider.HttpClientName, (provider, client) =>
+            client.BaseAddress = new Uri(
+                provider.GetRequiredService<IOptions<TcgPlayerOptions>>().Value.BaseAddress));
+
+        // ⚠ Singleton: the token is instance state, and a typed client would be transient.
+        services.AddSingleton<TcgPlayerTokenProvider>();
+        services.AddTransient<TcgPlayerAuthHandler>();
+
+        services.AddSingleton(new TokenBucketRateLimiter(new TokenBucketRateLimiterOptions
+        {
+            TokenLimit = options.Burst,
+            TokensPerPeriod = options.RequestsPerSecond,
+            ReplenishmentPeriod = TimeSpan.FromSeconds(1),
+            QueueLimit = 256,
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            AutoReplenishment = true,
+        }));
+
+        services.AddHttpClient<TcgPlayerClient>((provider, client) =>
+            {
+                var current = provider.GetRequiredService<IOptions<TcgPlayerOptions>>().Value;
+
+                client.BaseAddress = new Uri(current.BaseAddress);
+                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            })
+            // Outermost first: retries happen above the token, and every attempt is paced.
+            .AddStandardResilienceHandler()
+            .Services
+            .AddHttpClient<TcgPlayerClient>()
+            .AddHttpMessageHandler<TcgPlayerAuthHandler>()
+            .AddHttpMessageHandler(provider => new RateLimitingHandler(
+                provider.GetRequiredService<TokenBucketRateLimiter>()));
+
+        services.AddScoped<IPriceSource>(provider => new CachingPriceSource(
+            provider.GetRequiredService<TcgPlayerClient>(),
+            provider.GetRequiredKeyedService<IMemoryCache>(PriceCacheKey),
+            provider.GetRequiredService<IOptions<TcgPlayerOptions>>(),
+            provider.GetRequiredService<TimeProvider>()));
+
+        return services;
+    }
 }
