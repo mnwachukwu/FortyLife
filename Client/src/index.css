@@ -178,6 +178,31 @@ h3 {
     height: 100%;
 }
 
+/* The help icon beside the hamburger. Sized to match it, so the two read as one pair of controls at
+   every width — the hamburger is the one that appears and disappears. */
+.header-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0.45rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    color: var(--text);
+}
+
+.header-icon svg {
+    width: 100%;
+    height: 100%;
+}
+
+.header-icon:hover,
+.header-icon.is-active {
+    border-color: var(--link);
+    color: var(--link);
+}
+
 main {
     min-height: 60vh;
     padding: 2rem 0 3rem;
@@ -714,6 +739,280 @@ main {
         0 4px 8px 0 rgb(0 0 0 / 20%),
         0 6px 20px 0 rgb(0 0 0 / 19%);
     border: 0;
+}
+
+/* The colour wheel from the old results table, ported from legacy/ColorPie.css. ⚠ Each segment is
+   clipped to one half of the circle and rotated into place, which is why one colour draws two of
+   them — see ColorPie.tsx for the segment arithmetic. */
+.pie-wrap {
+    display: inline-flex;
+    justify-content: center;
+    vertical-align: middle;
+}
+
+.pie {
+    display: block;
+    border-radius: 100%;
+    height: calc(var(--size, 200) * 1px);
+    overflow: hidden;
+    position: relative;
+    width: calc(var(--size, 200) * 1px);
+}
+
+.pie__segment {
+    --a: calc(var(--over50, 0) * -100%);
+    --b: calc((1 + var(--over50, 0)) * 100%);
+    --degrees: calc((var(--offset, 0) / 100) * 360);
+
+    display: block;
+    clip-path: polygon(var(--a) var(--a), var(--b) var(--a), var(--b) var(--b), var(--a) var(--b));
+    height: 100%;
+    position: absolute;
+    transform: translate(0, -50%) rotate(90deg) rotate(calc(var(--degrees) * 1deg));
+    transform-origin: 50% 100%;
+    width: 100%;
+    z-index: calc(1 + var(--over50, 0));
+}
+
+.pie__segment::after,
+.pie__segment::before {
+    background: var(--bg, #e74c3c);
+    content: '';
+    height: 100%;
+    position: absolute;
+    width: 100%;
+}
+
+.pie__segment::before {
+    --degrees: calc((var(--value, 45) / 100) * 360);
+
+    transform: translate(0, 100%) rotate(calc(var(--degrees) * 1deg));
+    transform-origin: 50% 0%;
+}
+
+.pie__segment::after {
+    opacity: var(--over50, 0);
+}
+
+.pie-icon-size {
+    --size: 20;
+
+    max-width: 20px;
+    max-height: 20px;
+}
+
+/* ⚠ --size rather than leaning on max-width. The original left --size at its 200 default and
+   clamped the box, which draws a 200px circle and hides 90% of it; setting the variable draws a
+   20px one. Same result, a tenth of the paint. */
+
+.result-pies,
+.note-pies {
+    display: inline-flex;
+    gap: 0.25rem;
+    align-items: center;
+}
+
+.result-pies {
+    margin-left: auto;
+}
+
+.note-pies {
+    margin-right: 0.4rem;
+    vertical-align: middle;
+}
+
+/* The Type column of the old results table, which the card grid had dropped. */
+.result-type {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+/* Foil, ported from legacy/RainbowText.css: a 10-second cycle through 21 colours, alternating so it
+   runs back down rather than jumping. The old sheet carried a -webkit- duplicate of the whole
+   keyframe block, which is what made it 790 lines; no browser in support needs it now.
+
+   ⚠ The old markup also put a `rainbow-text` class on the price spans. That class is defined
+   nowhere, in any stylesheet — the colour comes from this rule on the PARENT and cascades down,
+   which is why `color-text-flow span` is in the selector. One of the old spans is even spelled
+   `ranbow-text`, and it made no difference. */
+.color-text-flow,
+.color-text-flow span {
+    animation-name: color-text-flow-keys;
+    animation-duration: 10s;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+    animation-fill-mode: forwards;
+}
+
+@keyframes color-text-flow-keys {
+    0% {
+        color: #d65c97;
+    }
+    5% {
+        color: #5cd666;
+    }
+    10% {
+        color: #a55cd6;
+    }
+    15% {
+        color: #5c7cd6;
+    }
+    20% {
+        color: #d65c7a;
+    }
+    25% {
+        color: #81d65c;
+    }
+    30% {
+        color: #835cd6;
+    }
+    35% {
+        color: #685cd6;
+    }
+    40% {
+        color: #5c9dd6;
+    }
+    45% {
+        color: #5cd670;
+    }
+    50% {
+        color: #d6625c;
+    }
+    55% {
+        color: #d6835c;
+    }
+    60% {
+        color: #d6605c;
+    }
+    65% {
+        color: #be5cd6;
+    }
+    70% {
+        color: #5c8dd6;
+    }
+    75% {
+        color: #95d65c;
+    }
+    80% {
+        color: #d69d5c;
+    }
+    85% {
+        color: #d65c81;
+    }
+    90% {
+        color: #5cd666;
+    }
+    95% {
+        color: #d67e5c;
+    }
+    100% {
+        color: #64d65c;
+    }
+}
+
+/* A cycling colour is motion. Readers who asked for less get the first stop and no animation. */
+@media (prefers-reduced-motion: reduce) {
+    .color-text-flow,
+    .color-text-flow span {
+        animation: none;
+        color: #d65c97;
+    }
+}
+
+/* The Black Lotus bloom, ported from legacy/BlackLotus.css. ⚠ The original's first two selectors
+   were `.lotus-container div, ul, li, svg` and `.lotus-container li, svg` — a comma ends the
+   descendant scope, so those applied `will-change`, `preserve-3d`, and `transform-origin` to every
+   ul, li, and svg on the page. Scoped properly here; nothing outside the lotus wants them. */
+.lotus-container {
+    position: relative;
+    height: 120px;
+    display: block;
+}
+
+.lotus-container div,
+.lotus-container ul,
+.lotus-container li,
+.lotus-container svg {
+    will-change: transform;
+    transform-style: preserve-3d;
+}
+
+.lotus-container li,
+.lotus-container li svg {
+    transform-origin: center top;
+}
+
+.lotus-gradient {
+    opacity: 0;
+    height: 0;
+    width: 0;
+}
+
+.lotus {
+    transform-origin: center center;
+    transform: rotateX(70deg);
+    animation: lotus-rotate 20000ms linear infinite forwards;
+    position: absolute;
+    top: calc(50% - 18px);
+    left: calc(50% - 18px);
+    width: 36px;
+    height: 36px;
+}
+
+.lotus ul {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lotus li {
+    position: absolute;
+}
+
+.lotus li svg {
+    display: block;
+    height: auto;
+    animation-name: lotus-bloom;
+    animation-timing-function: cubic-bezier(0, 0.75, 0.25, 1);
+    animation-fill-mode: forwards;
+}
+
+.lotus li svg path {
+    fill: url('#lotus-gradient');
+}
+
+@keyframes lotus-rotate {
+    from {
+        transform: rotateX(70deg) rotateZ(0deg);
+    }
+
+    to {
+        transform: rotateX(70deg) rotateZ(360deg);
+    }
+}
+
+/* The petals start rotated by their inline transform and settle to none, which is the bloom. */
+@keyframes lotus-bloom {
+    to {
+        transform: none;
+    }
+}
+
+/* ⚠ Still shows the flower, just assembled and still. A spinner that vanishes entirely leaves no
+   indication that anything is loading. */
+@media (prefers-reduced-motion: reduce) {
+    .lotus {
+        animation: none;
+    }
+
+    .lotus li svg {
+        animation: none;
+        transform: none;
+    }
 }
 
 /*

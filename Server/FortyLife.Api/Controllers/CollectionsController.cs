@@ -76,6 +76,10 @@ public sealed class CollectionsController(
             await db.Collections
                 .Where(c => c.CollectionId == id)
                 .ExecuteUpdateAsync(set => set.SetProperty(c => c.Views, c => c.Views + 1), ct);
+
+            // ⚠ ExecuteUpdateAsync does not touch the entity already loaded above, so without this
+            // the visitor is served the count from before their own visit — the first one sees 0.
+            collection.Views++;
         }
 
         return Describe(collection, mine);
@@ -235,8 +239,14 @@ public sealed class CollectionsController(
             });
         }
 
+        // Both readings of an ambiguous line go in the same batch, so resolving one costs no extra
+        // round trip. A name Scryfall does not know comes back in `missing` and is simply not used.
         var identifiers = parsed.Entries
             .Select(entry => new CardIdentifier(entry.Name, entry.SetCode))
+            .Concat(parsed.Entries
+                .Where(entry => entry.NameIfCountIsPartOfIt is not null)
+                .Select(entry => new CardIdentifier(entry.NameIfCountIsPartOfIt!, entry.SetCode)))
+            .Distinct()
             .ToList();
 
         var (found, missing) = await cards.GetManyAsync(identifiers, ct);
@@ -251,15 +261,26 @@ public sealed class CollectionsController(
             .GroupBy(card => card.Name)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
+        Card? Resolve(string name, string? setCode) => setCode is null
+            ? byName.GetValueOrDefault(name)
+            : printings.GetValueOrDefault(Key(name, setCode)) ?? byName.GetValueOrDefault(name);
+
         var resolved = new List<ResolvedCard>(parsed.Entries.Count);
         var unresolved = new List<CardListEntry>();
 
-        foreach (var entry in parsed.Entries)
+        foreach (var original in parsed.Entries)
         {
-            var card = entry.SetCode is null
-                ? byName.GetValueOrDefault(entry.Name)
-                : printings.GetValueOrDefault(Key(entry.Name, entry.SetCode))
-                    ?? byName.GetValueOrDefault(entry.Name);
+            var entry = original;
+
+            // ⚠ A line that began with a bare number is resolved by asking which reading is a real
+            // card, and the whole name wins when both are. "4 Lightning Bolt" means four bolts
+            // because no card is called that; "1996 World Champion" means one card because one is.
+            if (entry.NameIfCountIsPartOfIt is { } wholeName && Resolve(wholeName, entry.SetCode) is not null)
+            {
+                entry = entry with { Count = 1, Name = wholeName, NameIfCountIsPartOfIt = null };
+            }
+
+            var card = Resolve(entry.Name, entry.SetCode);
 
             if (card is null)
             {

@@ -33,8 +33,8 @@ export function DeckStats({
             <h3>Statistics</h3>
 
             <p className="result-meta">
-                {stats.cardCount.toLocaleString()} cards · average mana value{' '}
-                {stats.averageCmc.toFixed(2)}
+                {stats.cardCount.toLocaleString()} cards · average mana value (converted mana
+                cost) {stats.averageCmc.toFixed(2)}
             </p>
 
             <h4>Colors</h4>

@@ -342,7 +342,20 @@ export function Collection() {
                         <li key={card.id}>
                             {card.count}× {card.name}
                             {card.setName !== null && <span className="result-meta"> {card.setName}</span>}
-                            {card.foil && <span className="result-meta"> foil</span>}
+                            {card.foil && (
+                                // The old _CollectionCardList.cshtml marked a foil with keyrune's
+                                // holofoil symbol running the rainbow cycle. The text stays in the
+                                // accessible name, since the symbol is a font glyph.
+                                <>
+                                    {' '}
+                                    <i
+                                        className="ss ss-htr color-text-flow"
+                                        role="img"
+                                        aria-label="Foil"
+                                        title="Foil"
+                                    />
+                                </>
+                            )}
                         </li>
                     ))}
                 </ul>

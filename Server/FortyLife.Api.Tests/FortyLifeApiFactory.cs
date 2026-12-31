@@ -1,4 +1,5 @@
 using FortyLife.Application;
+using FortyLife.Cards;
 using FortyLife.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -26,6 +27,9 @@ public sealed class FortyLifeApiFactory : WebApplicationFactory<Program>
 
     /// <summary>Every message the API sent during the test.</summary>
     public FakeMailer Mail { get; } = new();
+
+    /// <summary>The cards the API can resolve. Empty until a test calls <c>With</c>.</summary>
+    public FakeCardSource Cards { get; } = new();
 
     public FortyLifeApiFactory() => _connection.Open();
 
@@ -94,6 +98,12 @@ public sealed class FortyLifeApiFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<IMailer>();
             services.AddSingleton<IMailer>(Mail);
+
+            // ⚠ Removed rather than left in place: the registered source reaches Scryfall over the
+            // network, so an import test without this would depend on the internet and on whatever
+            // Scryfall currently says a card is.
+            services.RemoveAll<ICardSource>();
+            services.AddSingleton<ICardSource>(Cards);
         });
     }
 

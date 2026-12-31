@@ -9,12 +9,18 @@ public enum CardListFormat
 }
 
 /// <param name="SetCode">Null means the latest printing.</param>
+/// <param name="NameIfCountIsPartOfIt">
+/// Set only when the line began with a bare number, which is genuinely ambiguous: eleven real cards
+/// start with a digit. It holds the reading where that number belongs to the name, so a caller with
+/// a card source can try both. Null on every unambiguous line.
+/// </param>
 public sealed record CardListEntry(
     int Count,
     string Name,
     string? SetCode,
     bool Foil,
-    bool IsCommander);
+    bool IsCommander,
+    string? NameIfCountIsPartOfIt = null);
 
 public sealed record CardListLineError(int Line, string Text, string Message);
 
@@ -110,6 +116,7 @@ public static class CardList
 
         var count = 1;
         var consumedCount = false;
+        var bareCount = false;
 
         // A count ends in x, X or * - people type all three.
         if (first.Length > 1 && (first[^1] is 'x' or 'X' or '*')
@@ -123,6 +130,24 @@ public static class CardList
 
             count = parsed;
             consumedCount = true;
+        }
+        // A bare number, which is what MTG Arena and MTGO deck exports write. ⚠ Ambiguous, because
+        // eleven real card names begin with a digit — "1996 World Champion" and nine World
+        // Championships Ads. NameIfCountIsPartOfIt below carries the other reading so the caller can
+        // try both; NumberStyles.None is what keeps "70,000 Light-Years from Home" and "17-Year
+        // Cicadas" out of this branch, since neither first token parses as a plain integer.
+        else if (tokens.Length > 1
+            && int.TryParse(first, NumberStyles.None, CultureInfo.InvariantCulture, out var bare))
+        {
+            if (bare <= 0)
+            {
+                message = "A count has to be one or more.";
+                return null;
+            }
+
+            count = bare;
+            consumedCount = true;
+            bareCount = true;
         }
 
         string? setCode = null;
@@ -160,6 +185,10 @@ public static class CardList
             return null;
         }
 
-        return new CardListEntry(count, string.Join(' ', name), setCode, foil, isCommander);
+        // The ambiguous reading keeps the leading number and takes a count of one. Built from the same
+        // token list, so the set code, foil, and commander markers are stripped from it too.
+        var wholeName = bareCount ? $"{first} {string.Join(' ', name)}" : null;
+
+        return new CardListEntry(count, string.Join(' ', name), setCode, foil, isCommander, wholeName);
     }
 }

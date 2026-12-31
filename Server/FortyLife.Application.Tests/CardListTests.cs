@@ -1,3 +1,4 @@
+using System.Globalization;
 using FortyLife.Application;
 using Shouldly;
 
@@ -36,6 +37,71 @@ public sealed class CardListTests
     public void Accepts_every_spelling_of_a_count(string prefix)
     {
         CardList.Parse($"{prefix} Island").Entries.ShouldHaveSingleItem().Count.ShouldBe(4);
+    }
+
+    [TestCase("4")]
+    [TestCase("12")]
+    public void Accepts_a_bare_count(string prefix)
+    {
+        // What MTG Arena and MTGO deck exports write, so it is the most likely thing to be pasted.
+        var entry = CardList.Parse($"{prefix} Lightning Bolt").Entries.ShouldHaveSingleItem();
+
+        entry.Count.ShouldBe(int.Parse(prefix, CultureInfo.InvariantCulture));
+        entry.Name.ShouldBe("Lightning Bolt");
+    }
+
+    [Test]
+    public void A_bare_count_carries_the_other_reading_of_the_line()
+    {
+        // ⚠ The parser cannot settle this: eleven real cards begin with a digit. It offers both
+        // readings and the caller, which has a card source, asks which one is a card.
+        var entry = CardList.Parse("1996 World Champion").Entries.ShouldHaveSingleItem();
+
+        entry.Count.ShouldBe(1996);
+        entry.Name.ShouldBe("World Champion");
+        entry.NameIfCountIsPartOfIt.ShouldBe("1996 World Champion");
+    }
+
+    [Test]
+    public void An_unambiguous_line_offers_no_second_reading()
+    {
+        CardList.Parse("4x Island").Entries.ShouldHaveSingleItem()
+            .NameIfCountIsPartOfIt.ShouldBeNull();
+        CardList.Parse("Island").Entries.ShouldHaveSingleItem()
+            .NameIfCountIsPartOfIt.ShouldBeNull();
+    }
+
+    [TestCase("17-Year Cicadas")]
+    [TestCase("70,000 Light-Years from Home")]
+    public void A_name_whose_first_token_is_not_a_plain_integer_is_never_a_count(string name)
+    {
+        // Both are real cards, and NumberStyles.None is what keeps them whole: a hyphen and a
+        // thousands separator each fail an integer parse.
+        var entry = CardList.Parse(name).Entries.ShouldHaveSingleItem();
+
+        entry.Count.ShouldBe(1);
+        entry.Name.ShouldBe(name);
+        entry.NameIfCountIsPartOfIt.ShouldBeNull();
+    }
+
+    [Test]
+    public void A_bare_number_alone_is_a_name_rather_than_a_count()
+    {
+        // Nothing follows it, so reading it as a count would leave no name at all.
+        var entry = CardList.Parse("1996").Entries.ShouldHaveSingleItem();
+
+        entry.Count.ShouldBe(1);
+        entry.Name.ShouldBe("1996");
+    }
+
+    [TestCase("0 Island")]
+    [TestCase("0x Island")]
+    public void A_count_of_zero_is_refused_in_either_spelling(string line)
+    {
+        var result = CardList.Parse(line);
+
+        result.Entries.ShouldBeEmpty();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldBe("A count has to be one or more.");
     }
 
     [TestCase("\n")]

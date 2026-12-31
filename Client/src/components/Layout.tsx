@@ -106,6 +106,31 @@ export function Layout() {
                     </nav>
 
                     <div className="header-actions">
+                        {/* The old site put Help here too — an oi-question-mark in _LoginPartial,
+                            beside the account controls rather than in the nav row. Kept out of NAV
+                            deliberately: a sixth link would push the collapse width up again, and
+                            this way it is reachable at every width. */}
+                        <NavLink
+                            to="/help"
+                            className={({ isActive }) =>
+                                isActive ? 'header-icon is-active' : 'header-icon'
+                            }
+                            title="Need help?"
+                        >
+                            <span className="sr-only">Help</span>
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
+                                <path
+                                    d="M9.3 9a2.8 2.8 0 1 1 3.7 2.7c-.6.2-1 .8-1 1.5v.4"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                />
+                                <circle cx="12" cy="17" r="1.1" fill="currentColor" />
+                            </svg>
+                        </NavLink>
+
                         <button
                             type="button"
                             className="nav-toggle"

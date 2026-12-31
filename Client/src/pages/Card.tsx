@@ -17,6 +17,8 @@ import {
     RESERVED_LIST_URL,
     describeCard,
 } from '../components/cardNotes.ts'
+import { ColorPie } from '../components/ColorPie.tsx'
+import { Lotus } from '../components/Lotus.tsx'
 import { ManaCost, OracleText } from '../components/Symbols.tsx'
 
 const MONEY = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
@@ -158,6 +160,13 @@ function Notes({ card, rulings }: { card: CardModel; rulings: CardRuling[] }) {
             <h3>Notes &amp; rulings</h3>
             <div className="rulings">
                 <p className="ruling">
+                    <span className="note-pies">
+                        <ColorPie
+                            colors={card.colors.length > 0 ? card.colors : (card.faces[0]?.colors ?? [])}
+                            label="Color"
+                        />
+                        <ColorPie colors={card.colorIdentity} label="Color identity" />
+                    </span>
                     {note.text}
                     {note.commander && (
                         <>
@@ -195,6 +204,14 @@ function Notes({ card, rulings }: { card: CardModel; rulings: CardRuling[] }) {
     )
 }
 
+/**
+ * TCGplayer's own sub-type names. ⚠ Matched loosely because the list is theirs and grows: "Foil",
+ * "Holofoil", "Reverse Holofoil", and "Foil Etched" have all appeared.
+ */
+function isFoil(subType: string): boolean {
+    return subType.toLowerCase().includes('foil')
+}
+
 function Prices({ prices }: { prices: CardPrices }) {
     if (prices.tcgPlayerId === null) {
         return <p className="muted">TCGplayer does not carry this printing.</p>
@@ -218,7 +235,13 @@ function Prices({ prices }: { prices: CardPrices }) {
             </thead>
             <tbody>
                 {prices.prices.map((price) => (
-                    <tr key={price.subType}>
+                    // The old _TCGPlayerPricing.cshtml ran foil prices through the rainbow cycle,
+                    // with a legend reading "Foil prices are highlighted in rainbow." ⚠ The class
+                    // goes on the row, not each cell: the animation is inherited.
+                    <tr
+                        key={price.subType}
+                        className={isFoil(price.subType) ? 'color-text-flow' : undefined}
+                    >
                         <th scope="row">{price.subType}</th>
                         <td>{money(price.market)}</td>
                         <td>{money(price.low)}</td>
@@ -300,7 +323,7 @@ export function Card() {
     }
 
     if (card === null) {
-        return <p>Loading…</p>
+        return <Lotus label="Loading this card" />
     }
 
     const image = card.images?.normal ?? card.faces[0]?.images?.normal ?? null

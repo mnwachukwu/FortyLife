@@ -10,6 +10,7 @@ import { Decks } from './pages/Decks.tsx'
 import { Cards } from './pages/Cards.tsx'
 import { ConfirmEmail } from './pages/ConfirmEmail.tsx'
 import { ForgotPassword } from './pages/ForgotPassword.tsx'
+import { Help } from './pages/Help.tsx'
 import { Home } from './pages/Home.tsx'
 import { NotFound } from './pages/NotFound.tsx'
 import { Register } from './pages/Register.tsx'
@@ -26,6 +27,7 @@ export function App() {
                 <Route path="cards/:id" element={<Card />} />
                 <Route path="spoilers" element={<Spoilers />} />
                 <Route path="about" element={<About />} />
+                <Route path="help" element={<Help />} />
                 <Route path="collections" element={<Collections />} />
                 <Route path="collections/:id" element={<Collection />} />
 

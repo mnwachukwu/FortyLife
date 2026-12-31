@@ -2,10 +2,24 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError, searchCards, type Card, type CardPage } from '../api.ts'
 import { Alert, type Notice } from '../components/Alert.tsx'
+import { ColorPie } from '../components/ColorPie.tsx'
 import { ManaCost } from '../components/Symbols.tsx'
 
 function Result({ card }: { card: Card }) {
     const art = card.images?.small ?? card.faces[0]?.images?.small ?? null
+
+    // The old table had a Color column and a Color Identity column, which are not the same thing:
+    // a card's colors come from its cost, its identity from everything on it. A double-faced card
+    // keeps its colors on the faces.
+    const colors = card.colors.length > 0 ? card.colors : (card.faces[0]?.colors ?? [])
+    const typeLine = card.typeLine !== '' ? card.typeLine : (card.faces[0]?.typeLine ?? '')
+
+    // ⚠ A double-faced card's top-level manaCost is EMPTY — Scryfall puts the cost on each face, and
+    // only the combined name and type line are promoted. Without this fallback every transforming
+    // card in a result list showed no cost at all. The back face is shown too when it has one, which
+    // is where the old table put an icon with the cost in its tooltip.
+    const faceCosts = card.faces.map((face) => face.manaCost).filter((cost) => cost !== '')
+    const costs = card.manaCost !== '' ? [card.manaCost] : faceCosts
 
     return (
         <li className="result">
@@ -21,12 +35,23 @@ function Result({ card }: { card: Card }) {
                     />
                 )}
                 <span className="result-name">
-                    {card.name} <ManaCost cost={card.manaCost} />
+                    {card.name}{' '}
+                    {costs.map((cost, index) => (
+                        <span key={cost}>
+                            {index > 0 && <span className="face-divider"> // </span>}
+                            <ManaCost cost={cost} />
+                        </span>
+                    ))}
                 </span>
             </Link>
+            {typeLine !== '' && <span className="result-type">{typeLine}</span>}
             <span className="result-meta">
                 <i className={`ss ss-${card.setCode} ss-${card.rarity}`} aria-hidden="true" />{' '}
                 {card.setName}
+                <span className="result-pies">
+                    <ColorPie colors={colors} label="Color" />
+                    <ColorPie colors={card.colorIdentity} label="Color identity" />
+                </span>
             </span>
         </li>
     )

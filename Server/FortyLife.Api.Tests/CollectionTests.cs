@@ -124,6 +124,42 @@ public sealed class CollectionTests
     }
 
     [Test]
+    public async Task A_visitor_is_shown_a_count_that_includes_their_own_visit()
+    {
+        // ⚠ ExecuteUpdateAsync does not touch the already-loaded entity, so without the increment on
+        // it the first visitor is served 0 while the stored count is 1.
+        var id = await CreateId("Public binder", isPrivate: false);
+
+        var first = await _stranger.GetFromJsonAsync<Viewed>(
+            new Uri($"/collections/{id}", UriKind.Relative), Ct);
+
+        first!.Views.ShouldBe(1);
+
+        var second = await _stranger.GetFromJsonAsync<Viewed>(
+            new Uri($"/collections/{id}", UriKind.Relative), Ct);
+
+        second!.Views.ShouldBe(2);
+
+        var stored = await _api.WithDbAsync(db =>
+            db.Collections.Where(c => c.CollectionId == id).Select(c => c.Views).SingleAsync(Ct));
+
+        stored.ShouldBe(2);
+    }
+
+    [Test]
+    public async Task The_owner_is_shown_the_true_total_rather_than_one_more()
+    {
+        var id = await CreateId("Public binder", isPrivate: false);
+
+        await _stranger.GetAsync(new Uri($"/collections/{id}", UriKind.Relative), Ct);
+
+        var mine = await _owner.GetFromJsonAsync<Viewed>(
+            new Uri($"/collections/{id}", UriKind.Relative), Ct);
+
+        mine!.Views.ShouldBe(1);
+    }
+
+    [Test]
     public async Task The_owner_does_not_inflate_their_own_view_count()
     {
         var id = await CreateId("Public binder", isPrivate: false);
@@ -326,4 +362,6 @@ public sealed class CollectionTests
     private sealed record Summary(int Id, string Name, bool IsPrivate, int DistinctCards, int TotalCards, int Views);
 
     private sealed record View(int Id, string Name, string? Description, bool IsPrivate, bool Mine);
+
+    private sealed record Viewed(int Id, int Views);
 }

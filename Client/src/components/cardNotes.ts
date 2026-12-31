@@ -79,6 +79,9 @@ export interface CardNote {
 /**
  * The synthesized note the old _NotesAndRulings.cshtml put above the real rulings: mana value,
  * colors, color identity, and the two badges.
+ *
+ * The old view said "converted mana cost"; Wizards renamed it in 2021. Both appear, current term
+ * first, because plenty of players still say CMC.
  */
 export function describeCard(card: Card): CardNote {
     // The old view did ToString().Replace(".0", ""); String() already drops a whole number's
@@ -95,7 +98,7 @@ export function describeCard(card: Card): CardNote {
 
     return {
         text:
-            `This card's mana value is ${mana}, ${colorClause}, `
+            `This card's mana value (converted mana cost) is ${mana}, ${colorClause}, `
             + `and its Color Identity is ${formatColors(identity)}.`,
         commander: mayCommand(card),
         reserved: card.reserved,

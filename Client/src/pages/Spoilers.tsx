@@ -13,7 +13,7 @@ const SORTS: readonly { order: string; label: string }[] = [
     { order: 'set', label: 'Collector number' },
     { order: 'rarity', label: 'Rarity' },
     { order: 'name', label: 'Name' },
-    { order: 'cmc', label: 'Mana value' },
+    { order: 'cmc', label: 'Mana value (converted mana cost)' },
 ]
 
 export function Spoilers() {

@@ -40,6 +40,7 @@ export function Deck() {
     const [notice, setNotice] = useState<Notice | null>(null)
     const [saving, setSaving] = useState(false)
     const [dirty, setDirty] = useState(false)
+    const [description, setDescription] = useState('')
     const [tab, setTab] = useState<Tab>('cards')
 
     const [query, setQuery] = useState('')
@@ -62,6 +63,7 @@ export function Deck() {
             (found) => {
                 setDeck(found)
                 setCards(found.cards.map(({ id: _rowId, ...rest }) => rest))
+                setDescription(found.description ?? '')
                 setDirty(false)
             },
             (error: unknown) => {
@@ -230,6 +232,22 @@ export function Deck() {
         }
     }
 
+    async function saveDescription() {
+        if (deck === null || description === (deck.description ?? '')) return
+
+        try {
+            await updateDeck(deckId, {
+                name: deck.name,
+                description: description === '' ? null : description,
+                format: deck.format,
+                isPrivate: deck.isPrivate,
+            })
+            setDeck({ ...deck, description: description === '' ? null : description })
+        } catch {
+            setNotice({ severity: 'error', message: 'That description could not be saved.' })
+        }
+    }
+
     async function rename(name: string, format: number, isPrivate: boolean) {
         if (deck === null) return
 
@@ -357,6 +375,24 @@ export function Deck() {
                         Created {new Date(deck.createdUtc).toLocaleDateString()} · updated{' '}
                         {new Date(deck.updatedUtc).toLocaleDateString()}
                     </p>
+
+                    {deck.mine && (
+                        <div className="field">
+                            <label htmlFor="deck-description">Description</label>
+                            <textarea
+                                id="deck-description"
+                                rows={6}
+                                maxLength={8000}
+                                value={description}
+                                onChange={(event) => setDescription(event.target.value)}
+                                onBlur={() => void saveDescription()}
+                            />
+                            <span className="hint">
+                                Markdown. Headings, bold, lists, and links to http, https, or mailto.
+                                Saved when you click away.
+                            </span>
+                        </div>
+                    )}
 
                     {deck.mine && (
                         <div className="deck-actions">
